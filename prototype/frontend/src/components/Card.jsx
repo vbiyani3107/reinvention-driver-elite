@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CaptureCard from "./CaptureCard";
 import StatusPill from "./StatusPill";
 
 const euro = (v) => (v == null ? "" : `€${Math.round(v).toLocaleString("en-GB")}`);
@@ -100,9 +101,11 @@ function OverrideCard({ card, onAction, busy }) {
   );
 }
 
-export default function Card({ card, onAction, busy = false }) {
+export default function Card({ card, onAction, busy = false, readOnly = false }) {
   if (!card) return null;
   switch (card.type) {
+    case "capture_confirm":
+      return <CaptureCard card={card} onAction={onAction} busy={busy} readOnly={readOnly} />;
     case "issues":
       return <IssuesCard card={card} onAction={onAction} busy={busy} />;
     case "confirm":

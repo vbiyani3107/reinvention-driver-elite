@@ -32,21 +32,28 @@ export default function ChatPanel({ user, quoteId, onCard }) {
 
   const send = async (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || busy) return;
     setBusy(true);
     try { add(await api.chat(user, text, context)); setText(""); }
     catch (err) { add([{ id: null, role: "assistant", text: err.message }]); }
     finally { setBusy(false); }
   };
 
+  // Pasted meeting notes need their line breaks: Enter sends, Shift+Enter starts a new line.
+  const onKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
+  };
+
   const act = async (action) => {
     setBusy(true);
     try {
-      if (action.kind === "say") { add(await api.chat(user, action.message, context)); return; }
+      if (action.kind === "say") { add(await api.chat(user, action.message, context)); return true; }
       const card = await runAction(user, { ...action, channel: "chat" });
       add([{ id: null, role: "assistant", text: card.text || "", card }]);
+      return true;
     } catch (err) {
       add([{ id: null, role: "assistant", text: err.message }]);
+      return false;
     } finally { setBusy(false); }
   };
 
@@ -83,7 +90,8 @@ export default function ChatPanel({ user, quoteId, onCard }) {
         {busy && <div className="msg assistant"><span className="bot"><LogoMark size={26} /></span><div className="typing"><i /><i /><i /></div></div>}
       </div>
       <form onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={context ? `About ${context}…` : "Ask about a deal…"} />
+        <textarea rows={3} aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown}
+          placeholder={context ? `About ${context}, or paste meeting notes…` : "Ask about a deal, or paste meeting notes…"} />
         <button className="primary" disabled={busy}>Send</button>
       </form>
     </aside>
