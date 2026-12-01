@@ -33,4 +33,5 @@ Check the sign-in first with `az account show`. It is shared by every local sess
 ## Status (1 Dec 2026)
 
 - Implementation plan: `docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md` (18 tasks; Task 17 is the first deploy). The two older plans in that folder are superseded.
+- Build order: `docs/superpowers/plans/2026-12-01-phase1-foundry-sessions.md` splits both plans into one session per task, in dependency waves, with a prompt for each.
 - `prototype/` has no code yet. Nothing is deployed.
