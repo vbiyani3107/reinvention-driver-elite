@@ -55,7 +55,8 @@ The flow below was checked on 1 Dec 2026 by building the same draft with the exi
 - The card pre-fills `NX-HCM-EC-USR`, 200, 10%, 3 years, 2027-03-01, each with its line.
 - Lars confirms. Mock CPQ auto-attaches `NX-AI-CAP-ENT` (Enterprise).
 - The pre-check shows R5 (red, no published SSP) and R6 (amber, no rationale) on that unit. The ACV is €27,300.
-- Lars removes the AI unit with a reason. The quote turns **Ready** and submitting auto-approves it (ACV €15,300, under €250k, inside the 17.8% band).
+- Lars removes the AI unit with a reason (the R5 fix). The quote turns **Ready**, and submitting auto-approves it: under €250k, and inside the 17.8% band.
+- The header ACV stays €27,300, because removing a line doesn't recompute header totals today (spec section 6, no R2).
 
 ## 4. The documented exception to "the rules decide, the agents explain"
 
