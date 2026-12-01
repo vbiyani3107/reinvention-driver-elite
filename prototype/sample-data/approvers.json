@@ -1,0 +1,32 @@
+{
+  "_note": "Synthetic. Stands in for the M365 directory and approver calendars. All names are fictional.",
+  "users": [
+    {"user_id": "AE-009", "name": "Lars Brandt", "role": "Account Executive", "phase": 1},
+    {"user_id": "GCF-DACH", "name": "Mia Hoffmann", "role": "GCF Manager", "phase": 2},
+    {"user_id": "FIN-VP", "name": "Priya Nair", "role": "VP Commercial Finance", "phase": 3},
+    {"user_id": "CRO", "name": "Sasha Lindqvist", "role": "Chief Revenue Officer", "phase": 3},
+    {"user_id": "CRE-01", "name": "Renewal Executive", "role": "Contract Renewal Executive", "phase": 4}
+  ],
+  "people": {
+    "APPR-005": {"name": "Jonas Weber", "role": "First Approver"},
+    "APPR-002": {"name": "Katrin Vogel", "role": "Super Approver"},
+    "APPR-008": {"name": "Emily Carter", "role": "First Approver"},
+    "APPR-006": {"name": "Daan de Vries", "role": "First Approver"},
+    "APPR-009": {"name": "Sofia Lund", "role": "First Approver"},
+    "APPR-003": {"name": "Liam Walsh", "role": "First Approver"},
+    "APPR-001": {"name": "Noah Brooks", "role": "Super Approver"},
+    "CFO-DACH": {"name": "Stefan Roth", "role": "MU CFO"},
+    "CFO-NA": {"name": "Grace Miller", "role": "MU CFO"},
+    "CFO-BNL": {"name": "Anouk Peeters", "role": "MU CFO"},
+    "CFO-NORD": {"name": "Erik Holm", "role": "MU CFO"},
+    "CFO-ANZ": {"name": "Ruby Clarke", "role": "MU CFO"},
+    "BOARD": {"name": "Board", "role": "Board"}
+  },
+  "market_units": {
+    "DACH": {"first": "APPR-005", "super": "APPR-002", "mu_cfo": "CFO-DACH"},
+    "North America": {"first": "APPR-008", "super": "APPR-001", "mu_cfo": "CFO-NA"},
+    "Benelux": {"first": "APPR-006", "super": "APPR-002", "mu_cfo": "CFO-BNL"},
+    "Nordics": {"first": "APPR-009", "super": "APPR-002", "mu_cfo": "CFO-NORD"},
+    "ANZ": {"first": "APPR-003", "super": "APPR-001", "mu_cfo": "CFO-ANZ"}
+  }
+}
