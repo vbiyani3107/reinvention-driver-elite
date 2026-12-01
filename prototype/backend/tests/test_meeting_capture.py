@@ -567,3 +567,16 @@ def test_token_works_once_and_discard_expires_it(engine):
         confirm(engine, card)
     with pytest.raises(WorkflowError, match="expired"):
         engine.confirm_capture(LARS, "no-such-run", "x", {})
+
+
+def test_account_the_agent_leaves_out_is_read_by_code(engine, store, directory, settings, llm, audit):
+    reply = {"account": None,
+             "products": [{"mention": "ERP Finance Core", "line": 7, "sku_id": "NX-ERP-FI-TNT",
+                           "quantity": {"value": 4, "line": 7}, "price": None}],
+             "term_years": None, "contract_start": None}
+    card = foundry(engine, store, directory, settings, llm, audit, ScriptedCapture(reply)).capture_meeting(
+        LARS, text=sample(ALBANY))
+    assert card["gateway"] == "foundry"
+    assert card["account"]["match"] == "ambiguous"
+    assert [c["opp_id"] for c in card["account"]["candidates"]] == ["OPP-2025-00039", "OPP-2025-00049"]
+    assert card["term_years"]["value"] == 3 and card["contract_start"]["value"] == "2027-04-01"
