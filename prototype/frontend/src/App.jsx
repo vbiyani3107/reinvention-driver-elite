@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import ChatPanel from "./chat/ChatPanel";
+import Logo from "./components/Logo";
 import AuditLog from "./views/AuditLog";
 import DealDetail from "./views/DealDetail";
 import DemoControls from "./views/DemoControls";
@@ -13,6 +14,8 @@ const VIEWS = [
   ["tasks", "My tasks"], ["deals", "My deals"], ["processes", "My processes"],
   ["submit", "Submit a deal"], ["audit", "Audit log"], ["demo", "Demo controls"],
 ];
+
+const initials = (name = "") => name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
 export default function App() {
   const [users, setUsers] = useState([]);
@@ -37,14 +40,18 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="picker card">
-        <h2>Deal Assistant</h2>
-        <p className="muted">Sign in as (stands in for single sign-on):</p>
-        {users.map((u) => (
-          <button key={u.user_id} disabled={u.phase > 1} onClick={() => setUser(u)}>
-            {u.name}, {u.role} {u.phase > 1 && `(Phase ${u.phase})`}
-          </button>
-        ))}
+      <div className="picker-page">
+        <div className="picker card">
+          <Logo size={44} light={false} />
+          <h2>Quotes that pass the first time.</h2>
+          <p className="muted">Sign in as (stands in for single sign-on):</p>
+          {users.map((u) => (
+            <button key={u.user_id} className="person" disabled={u.phase > 1} onClick={() => setUser(u)}>
+              <span className="avatar">{initials(u.name)}</span>
+              <span><strong>{u.name}</strong><br /><span className="muted">{u.role}{u.phase > 1 && ` · Phase ${u.phase}`}</span></span>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
@@ -53,11 +60,14 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <strong>Reinvention Driver Elite · Deal Assistant</strong>
+        <Logo />
         {health?.llm_mode === "basic" && <span className="badge">basic mode</span>}
         {health && !health.agents_enabled && <span className="badge">agents off</span>}
         {health && health.agents_enabled && !health.foundry && <span className="badge">Foundry agents off</span>}
-        <span style={{ marginLeft: "auto" }}>{user.name}</span>
+        {health?.foundry && health.agents_enabled && health.llm_mode === "llm" && (
+          <span className="live"><span className="dot" />Foundry agents live</span>
+        )}
+        <span className="me"><span className="avatar">{initials(user.name)}</span>{user.name}</span>
       </header>
       <nav className="nav">
         {VIEWS.map(([key, label]) => (

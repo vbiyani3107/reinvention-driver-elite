@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { runAction } from "../actions";
 import Card from "../components/Card";
+import { LogoMark } from "../components/Logo";
 
 export default function ChatPanel({ user, quoteId, onCard }) {
   const [messages, setMessages] = useState([]);
@@ -51,15 +52,35 @@ export default function ChatPanel({ user, quoteId, onCard }) {
 
   return (
     <aside className="chat">
-      <div className="chat-head">Deal Assistant <span className="muted" style={{ color: "#dde" }}>· Teams</span></div>
+      <div className="chat-head">
+        <LogoMark size={34} />
+        <div>
+          <div className="chat-title">Deal Assistant</div>
+          <div className="chat-sub">in Microsoft Teams · {busy ? "thinking…" : "ready"}</div>
+        </div>
+      </div>
       <div className="chat-log" ref={log}>
-        {messages.length === 0 && <p className="muted">Try: "Will this pass?", "Fix the phasing", "Why was v1 rejected?", "Submit it".</p>}
+        {messages.length === 0 && (
+          <div className="chat-empty">
+            <p>Hi! I check your quotes before they go to approval, fix what I can and explain the rest.</p>
+            <p className="muted">Try one of these:</p>
+            <div className="chips">
+              {["Will this pass?", "Fix the phasing", "Why was v1 rejected?", "Submit it"].map((s) => (
+                <button key={s} className="chip" disabled={busy} onClick={() => act({ kind: "say", message: s })}>{s}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {messages.map((m, i) => (
           <div key={m.id ?? `local-${i}`} className={`msg ${m.role}`}>
-            {m.text && <div className="text">{m.text}</div>}
-            {m.role === "assistant" && <Card card={m.card} onAction={act} busy={busy} />}
+            {m.role === "assistant" && <span className="bot"><LogoMark size={26} /></span>}
+            <div className="bubble">
+              {m.text && <div className="text">{m.text}</div>}
+              {m.role === "assistant" && <Card card={m.card} onAction={act} busy={busy} />}
+            </div>
           </div>
         ))}
+        {busy && <div className="msg assistant"><span className="bot"><LogoMark size={26} /></span><div className="typing"><i /><i /><i /></div></div>}
       </div>
       <form onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={context ? `About ${context}…` : "Ask about a deal…"} />
