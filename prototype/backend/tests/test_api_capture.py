@@ -285,7 +285,6 @@ def test_kill_switch_blocks_capture():
     assert c.get(f"/api/meetings/{mid}", params={"user": LARS}).status_code == 200
 
 
-@pytest.mark.xfail(reason="the chat capture_meeting pre-pass arrives with Task 9", strict=False)
 def test_gui_and_chat_capture_leave_identical_audit_entries():
     c = client()
     capture(c)
