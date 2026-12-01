@@ -1,6 +1,8 @@
 """Spec 5.5 demo path, end to end over HTTP, in basic mode (no LLM key)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.api import create_app
@@ -8,6 +10,7 @@ from app.config import Settings
 from scripts.make_sample_offers import CHICAGO, MUNICH, make_offer_bytes
 
 LARS, HERO = "AE-009", "Q-2025-00033"
+RECAP = Path(__file__).resolve().parents[2] / "sample-data" / "meetings" / "hero-nashville-healthcare-recap.docx"
 
 
 def test_demo_path():
@@ -46,6 +49,39 @@ def test_demo_path():
     # 5b. Munich Tech upsell is auto-approved
     munich = c.post("/api/workflows/offer", data={"user": LARS}, files={"file": ("m.xlsx", make_offer_bytes(*MUNICH))}).json()
     assert post("/api/workflows/submit", {"user": LARS, "quote_id": munich["quote_id"]})["outcome"] == "auto_approved"
+
+    # 5c. Copilot recap upload: confirm card with source lines, confirm, remove the AI unit, auto-approved
+    recap = c.post("/api/workflows/capture", data={"user": LARS},
+                   files={"file": (RECAP.name, RECAP.read_bytes(), "application/octet-stream")}).json()
+    assert recap["type"] == "capture_confirm" and recap["gateway"] == "fallback"
+    assert [(x["opp_id"], x["yours"]) for x in recap["account"]["candidates"]] == [("OPP-2025-00055", True)]
+    p1 = recap["products"][0]
+    assert (p1["key"], p1["sku"]["value"], p1["quantity"]["value"], p1["price"]["value"]) == \
+           ("P1", "NX-HCM-EC-USR", 200, {"discount_pct": 10})
+    assert (recap["term_years"]["value"], recap["contract_start"]["value"]) == (3, "2027-03-01")
+    assert recap["contract_start"]["line"] == 9 and recap["flags"] == []
+
+    draft = post("/api/workflows/capture/confirm", {
+        "user": LARS, "run_id": recap["run_id"], "token": recap["token"], "source": recap["meeting"]["source"],
+        "opp_id": "OPP-2025-00055", "new_opportunity": None, "contract_start": "2027-03-01", "term_years": 3,
+        "lines": [{"key": "P1", "sku_id": "NX-HCM-EC-USR", "quantity": 200, "discount_pct": 10}]})
+    mq = draft["quote_id"]
+    assert draft["type"] == "issues" and draft["text"].startswith(f"Built draft quote {mq}")
+    assert {(i["rule_id"], i["bom_id"]) for i in draft["issues"]} == {("R5", f"{mq}-L02"), ("R6", f"{mq}-L02")}
+
+    r5 = next(i["fix"]["fix_id"] for i in draft["issues"] if i["rule_id"] == "R5")
+    removal = post("/api/workflows/propose_fix", {"user": LARS, "quote_id": mq, "fix_ids": [r5]})
+    ready = post("/api/workflows/confirm", {"user": LARS, "run_id": removal["run_id"], "token": removal["token"],
+                                            "texts": {r5: "Customer declined AI capacity"}})
+    assert ready["status"] == "Ready" and ready["issues"] == []
+    assert post("/api/workflows/submit", {"user": LARS, "quote_id": ready["quote_id"]})["outcome"] == "auto_approved"
+
+    w3 = {e["step"]: e for e in c.get("/api/audit", params={"user": LARS}).json()
+          if e["workflow"] == "W3" and e["quote_id"] in (None, mq)}
+    assert {"summary_received", "extraction_proposed", "draft_created"} <= set(w3)
+    prov = w3["draft_created"]["input"]
+    assert prov["meeting_id"] == recap["meeting"]["meeting_id"]
+    assert prov["contract_start"]["line"] == 9 and prov["lines"][0]["quantity"]["line"] == 9
 
     # 6. Jonas goes out of office: Lars is nudged and reroutes
     nudged = post("/api/demo/ooo", {"person_id": "APPR-005", "on": True})["nudged"]
