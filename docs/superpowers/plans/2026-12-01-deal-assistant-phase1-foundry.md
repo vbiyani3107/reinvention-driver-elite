@@ -5226,9 +5226,9 @@ def test_parse_dotenv_handles_quotes_and_export():
 
 def test_azd_values_copies_only_allowed_names():
     values = azd_values(parse_dotenv(FAKE_DOTENV))
-    assert set(values) == set(MAP.values())
+    assert set(values) == set(MAP.values()) | {"AZURE_RESOURCE_GROUP"}
     assert "AZURE_OPENAI_API_KEY" not in values and "do-not-copy" not in values.values()
-    assert "AZURE_RESOURCE_GROUP" not in values and "FOUNDRY_RESOURCE_GROUP" in values
+    assert values["AZURE_RESOURCE_GROUP"] == values["FOUNDRY_RESOURCE_GROUP"]
 
 
 def test_azd_values_names_what_is_missing():
@@ -5244,7 +5244,8 @@ def test_dockerignore_rules():
 
 
 def test_missing_env():
-    assert missing_env({}) and missing_env({name: "x" for name in MAP.values()}) == []
+    assert missing_env({}) and missing_env({name: "x" for name in MAP.values()}) == ["AZURE_RESOURCE_GROUP"]
+    assert missing_env({name: "x" for name in [*MAP.values(), "AZURE_RESOURCE_GROUP"]}) == []
 ```
 
 **`prototype/backend/tests/test_smoke.py`**
@@ -5333,7 +5334,7 @@ MAP = {
     "AZURE_TENANT_ID": "AZURE_TENANT_ID",
     "AZURE_SUBSCRIPTION_ID": "AZURE_SUBSCRIPTION_ID",
     "AZURE_LOCATION": "AZURE_LOCATION",
-    "AZURE_RESOURCE_GROUP": "FOUNDRY_RESOURCE_GROUP",  # azd uses AZURE_RESOURCE_GROUP for the app RG
+    "AZURE_RESOURCE_GROUP": "FOUNDRY_RESOURCE_GROUP",
     "AZURE_AI_FOUNDRY_RESOURCE_NAME": "FOUNDRY_ACCOUNT_NAME",
     "AZURE_AI_PROJECT_ENDPOINT": "FOUNDRY_PROJECT_ENDPOINT",
     "AZURE_OPENAI_ENDPOINT": "AZURE_OPENAI_ENDPOINT",
@@ -5360,6 +5361,8 @@ def azd_values(dotenv: Dict[str, str]) -> Dict[str, str]:
     if missing:
         raise SystemExit("Missing in .env: " + ", ".join(missing))
     values = {MAP[name]: dotenv[name] for name in MAP}
+    # The deployer's rights stop at the Foundry RG, so the app is deployed into it too (spec 4.4).
+    values["AZURE_RESOURCE_GROUP"] = values["FOUNDRY_RESOURCE_GROUP"]
     assert not any(word in name for name in values for word in SECRET_WORDS)
     return values
 
@@ -5410,9 +5413,10 @@ from typing import List, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 NEEDED_ENV = ("AZURE_SUBSCRIPTION_ID", "AZURE_LOCATION", "AZURE_TENANT_ID", "FOUNDRY_RESOURCE_GROUP",
-              "FOUNDRY_ACCOUNT_NAME", "FOUNDRY_PROJECT_ENDPOINT", "AZURE_OPENAI_ENDPOINT", "LLM_DEPLOYMENT")
+              "FOUNDRY_ACCOUNT_NAME", "FOUNDRY_PROJECT_ENDPOINT", "AZURE_OPENAI_ENDPOINT", "LLM_DEPLOYMENT",
+              "AZURE_RESOURCE_GROUP")
 PROVIDERS = ("Microsoft.App", "Microsoft.ContainerRegistry", "Microsoft.OperationalInsights", "Microsoft.ManagedIdentity")
-AZURE_AI_USER_ROLE = "53ca6127-db72-4b80-b1b0-d745d6d5456d"  # must match infra/foundry-roles.bicep
+AZURE_AI_USER_ROLE = "53ca6127-db72-4b80-b1b0-d745d6d5456d"  # "Foundry User", formerly "Azure AI User"; must match infra/foundry-roles.bicep
 
 
 def dockerignore_problems(text: str) -> List[str]:
@@ -5457,8 +5461,10 @@ def main() -> int:
         for provider in PROVIDERS:
             if _az("provider", "show", "-n", provider, "--query", "registrationState") != "Registered":
                 problems.append(f"Resource provider {provider} is not registered. Run: az provider register -n {provider}")
-        if _az("role", "definition", "list", "--name", "Azure AI User", "--query", "[0].name") != AZURE_AI_USER_ROLE:
-            problems.append("The 'Azure AI User' role ID differs from infra/foundry-roles.bicep. Update the ID there and here.")
+        if _az("role", "definition", "list", "--name", AZURE_AI_USER_ROLE, "--query", "[0].name") != AZURE_AI_USER_ROLE:
+            problems.append("The 'Foundry User' role ID in infra/foundry-roles.bicep is not found in this tenant. Update the ID there and here.")
+        if os.environ.get("AZURE_RESOURCE_GROUP") != os.environ.get("FOUNDRY_RESOURCE_GROUP"):
+            problems.append("AZURE_RESOURCE_GROUP must equal FOUNDRY_RESOURCE_GROUP: the app is deployed into the Foundry RG.")
     for p in problems:
         print(f"PREREQ: {p}")
     if not problems:
@@ -5557,19 +5563,22 @@ git commit -m "feat(deploy): container image, .env-to-azd script, prerequisite c
 **Files:**
 - Create: `infra/main.bicep`, `infra/app.bicep`, `infra/foundry-roles.bicep`, `infra/main.parameters.json`
 - Create: `azure.yaml` (repo root)
-- Create: `scripts/hooks/preprovision.sh`, `scripts/hooks/postprovision.sh`, `scripts/hooks/postdeploy.sh`
+- Create: `scripts/hooks/preprovision.sh`, `scripts/hooks/postprovision.sh`, `scripts/hooks/postdeploy.sh`, `scripts/hooks/predown.sh`
 - Create: `.github/workflows/ci.yml`
 
 **Interfaces:**
 - Consumes: the azd environment names from `env_from_dotenv.py` (Task 15); `deploy_agents.py` (Task 14); `smoke_test.py` (Task 15).
-- Produces (azd environment outputs): `AZURE_RESOURCE_GROUP` (the app RG, `rg-rde-<env>`), `AZURE_CONTAINER_REGISTRY_ENDPOINT`, `APP_URL`.
-- Resources exactly as spec 4.4: Log Analytics, user-assigned managed identity, container registry (AcrPull for the identity), Container Apps environment, one Container App (min 1, max 1 replica, port 80, tag `azd-service-name: app`). Two role assignments on the existing Foundry resource: Azure AI User and Cognitive Services OpenAI User.
+- Produces (azd environment outputs): `AZURE_RESOURCE_GROUP` (the existing Foundry RG; the app is deployed into it), `AZURE_CONTAINER_REGISTRY_ENDPOINT`, `APP_URL`.
+- Resources exactly as spec 4.4, all in the existing Foundry RG (resource-group-scoped Bicep; the deployer has no subscription-level rights): Log Analytics, user-assigned managed identity, container registry (AcrPull for the identity), Container Apps environment, one Container App (min 1, max 1 replica, port 80, tag `azd-service-name: app`). Two role assignments on the existing Foundry resource: Foundry User (formerly Azure AI User, role ID `53ca6127-…`) and Cognitive Services OpenAI User.
+- A `predown` hook blocks `azd down`: with a resource-group-scoped deployment it would delete the whole Foundry RG.
 
 - [ ] **Step 1: Write the Bicep files**
 
 **`infra/main.bicep`**
 ```bicep
-targetScope = 'subscription'
+// Deployed into the existing Foundry resource group (AZURE_RESOURCE_GROUP = FOUNDRY_RESOURCE_GROUP):
+// the deployer's rights stop at that group (spec 4.4, open question 7). Never run azd down here.
+targetScope = 'resourceGroup'
 
 @minLength(1)
 @description('azd environment name, for example rde-demo')
@@ -5578,10 +5587,7 @@ param environmentName string
 @minLength(1)
 param location string
 
-@description('Existing resource group that holds the Foundry resource (FOUNDRY_RESOURCE_GROUP)')
-param foundryResourceGroup string
-
-@description('Existing Foundry resource name (FOUNDRY_ACCOUNT_NAME)')
+@description('Existing Foundry resource name (FOUNDRY_ACCOUNT_NAME), in this resource group')
 param foundryAccountName string
 
 param foundryProjectEndpoint string
@@ -5592,17 +5598,10 @@ param llmDeployment string
 param agentBackends string = ''
 
 var tags = { 'azd-env-name': environmentName, project: 'reinvention-driver-elite' }
-var token = toLower(uniqueString(subscription().id, environmentName, location))
-
-resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
-  name: 'rg-rde-${environmentName}'
-  location: location
-  tags: tags
-}
+var token = toLower(uniqueString(resourceGroup().id, environmentName, location))
 
 module app 'app.bicep' = {
   name: 'app'
-  scope: rg
   params: {
     location: location
     tags: tags
@@ -5616,14 +5615,13 @@ module app 'app.bicep' = {
 
 module foundryRoles 'foundry-roles.bicep' = {
   name: 'foundry-roles'
-  scope: resourceGroup(foundryResourceGroup)
   params: {
     foundryAccountName: foundryAccountName
     principalId: app.outputs.identityPrincipalId
   }
 }
 
-output AZURE_RESOURCE_GROUP string = rg.name
+output AZURE_RESOURCE_GROUP string = resourceGroup().name
 output AZURE_CONTAINER_REGISTRY_ENDPOINT string = app.outputs.registryLoginServer
 output APP_URL string = app.outputs.appUrl
 ```
@@ -5734,7 +5732,7 @@ output appUrl string = 'https://${app.properties.configuration.ingress.fqdn}'
 
 **`infra/foundry-roles.bicep`**
 ```bicep
-// Role assignments on the existing Foundry resource. Nothing else in this resource group is touched.
+// Role assignments on the existing Foundry resource. The Foundry resource itself is never modified.
 param foundryAccountName string
 param principalId string
 
@@ -5774,7 +5772,6 @@ resource openAiUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   "parameters": {
     "environmentName": { "value": "${AZURE_ENV_NAME}" },
     "location": { "value": "${AZURE_LOCATION}" },
-    "foundryResourceGroup": { "value": "${FOUNDRY_RESOURCE_GROUP}" },
     "foundryAccountName": { "value": "${FOUNDRY_ACCOUNT_NAME}" },
     "foundryProjectEndpoint": { "value": "${FOUNDRY_PROJECT_ENDPOINT}" },
     "azureOpenAiEndpoint": { "value": "${AZURE_OPENAI_ENDPOINT}" },
@@ -5817,6 +5814,10 @@ hooks:
     posix:
       shell: sh
       run: ./scripts/hooks/postdeploy.sh
+  predown:
+    posix:
+      shell: sh
+      run: ./scripts/hooks/predown.sh
 ```
 
 **`scripts/hooks/preprovision.sh`**
@@ -5843,6 +5844,15 @@ prototype/backend/.venv/bin/python prototype/backend/scripts/deploy_agents.py
 # After deploying: check the live app end to end (spec section 8).
 set -e
 prototype/backend/.venv/bin/python prototype/backend/scripts/smoke_test.py "$APP_URL"
+```
+
+**`scripts/hooks/predown.sh`**
+```sh
+#!/bin/sh
+# The app shares the Foundry resource group, so azd down would delete the Foundry resource too.
+echo "azd down is blocked: it would delete the whole resource group $AZURE_RESOURCE_GROUP, including Foundry."
+echo "To remove the app, delete only the resources tagged azd-env-name=$AZURE_ENV_NAME in the Azure portal."
+exit 1
 ```
 
 Run: `chmod +x scripts/hooks/*.sh`
@@ -5873,7 +5883,7 @@ CI runs the tests and the front-end build only. It never deploys and needs no Az
 
 - [ ] **Step 5: Check the hooks without deploying**
 
-Run: `sh -n scripts/hooks/preprovision.sh && sh -n scripts/hooks/postprovision.sh && sh -n scripts/hooks/postdeploy.sh && echo ok`
+Run: `sh -n scripts/hooks/preprovision.sh && sh -n scripts/hooks/postprovision.sh && sh -n scripts/hooks/postdeploy.sh && sh -n scripts/hooks/predown.sh && echo ok`
 Expected: `ok`
 
 - [ ] **Step 6: Commit**
@@ -5905,14 +5915,14 @@ azd auth login --tenant-id <AZURE_TENANT_ID>
 - [ ] **Step 2: Create the azd environment from `.env`**
 
 Run: `python3 scripts/env_from_dotenv.py rde-demo`
-Expected: eight `set …` lines (names only), then `azd environment 'rde-demo' is ready. Next: azd up`.
+Expected: nine `set …` lines (names only; `AZURE_RESOURCE_GROUP` and `FOUNDRY_RESOURCE_GROUP` are the same group), then `azd environment 'rde-demo' is ready. Next: azd up`.
 
 - [ ] **Step 3: Deploy**
 
 Run: `azd up`
 Expected, in order:
 1. `Prerequisites OK.`, then the backend and front-end tests pass.
-2. Provisioning creates `rg-rde-rde-demo` and its resources, and the two role assignments on the Foundry resource.
+2. Provisioning creates the app's resources in the existing Foundry resource group, and the two role assignments on the Foundry resource. Never run `azd down`: the `predown` hook blocks it, because it would delete the Foundry resource group.
 3. `nexlara-capture: version …`, `nexlara-configuration: version …`, `nexlara-deal-checker: version …`, `nexlara-routing: version …`.
 4. The image is built in the registry and the Container App is updated.
 5. `OK: https://… is up, the Foundry agents answered, and the pre-check matches the rules.`
