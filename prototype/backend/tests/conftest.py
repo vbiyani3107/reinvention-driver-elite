@@ -62,3 +62,12 @@ def bus(store) -> EventBus:
 @pytest.fixture
 def engine(store, gateway, audit, bus, directory, settings) -> WorkflowEngine:
     return WorkflowEngine(store, gateway, audit, bus, directory, settings)
+
+
+from app.orchestrator.ask import Asker
+from app.orchestrator.chat import ChatService
+
+
+@pytest.fixture
+def chat(engine, store, bus, llm, audit) -> ChatService:
+    return ChatService(store.conn, engine, store, bus, Asker(store, llm), llm, audit)

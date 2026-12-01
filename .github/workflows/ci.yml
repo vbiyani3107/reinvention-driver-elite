@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r prototype/backend/requirements.txt
+      - run: cd prototype/backend && pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: cd prototype/frontend && npm ci && npm test && npm run build
