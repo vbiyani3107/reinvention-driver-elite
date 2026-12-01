@@ -293,6 +293,9 @@ a.next:hover{background:var(--accent-soft)}
 .ex .eg dd{font-style:italic}
 .ex .nx{background:var(--accent-soft);border-radius:6px;padding:8px 10px}
 .ex .nx dt{color:var(--accent)}
+.ex .cs{border-left:3px solid var(--warn);padding-left:9px}
+.ex .cs dt{color:var(--warn)}
+.ex .cs b{font-family:var(--mono);font-size:.8rem}
 .connect{font-size:.98rem;padding:14px 16px;border-radius:8px;background:var(--accent-soft);max-width:none}
 .gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 28px;margin:0}
 .gloss div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding-block:9px;border-top:1px solid var(--line);font-size:.9rem;line-height:1.4}
@@ -352,6 +355,7 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
   <a href="#good"><b>10</b> Good</a>
   <a href="#rules"><b>R</b> Rules</a>
   <a href="#prioritise"><b>11</b> Prioritise</a>
+  <a href="#agent"><b>A</b> Agent</a>
   <a href="#mission"><b>12</b> Day 90</a>
   <a href="#value"><b>13</b> Value</a>
   <a href="#team"><b>14</b> Pod</a>
@@ -449,19 +453,19 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
   </div>
 
   <h3>The problems, ranked: what we solve first</h3>
-  <p class="muted">Ranked by value at stake against how fast we can fix it. Quick wins need no new integration: they run on data CPQ already holds.</p>
+  <p class="muted">Ranked by value at stake against how fast we can fix it, then checked against the seven Key Constraints in brief §10 (C1–C7, listed below the cards). Quick wins need no new integration: they run on data CPQ already holds. The constraints check moved two problems: ASC 606 (3) grew beyond the SSP check, and offline approvals (8) moved forward into the Day-90 build.</p>
   <div class="tbl">
     <table>
       <thead><tr><th>#</th><th>Problem</th><th>Evidence</th><th>Value</th><th>Effort</th><th>When</th></tr></thead>
       <tbody>
         <tr><td class="rk">1</td><td><b>Errors found only after submit</b></td><td>84% of rejections preventable (41 of 49)</td><td>High</td><td>Low</td><td><span class="tag w1">Quick win</span></td></tr>
         <tr><td class="rk">2</td><td><b>Flags and rejections nobody can read</b></td><td>40% of rejections give no reason; DHI flags in jargon</td><td>High</td><td>Low</td><td><span class="tag w1">Quick win</span></td></tr>
-        <tr><td class="rk">3</td><td><b>ASC 606 unchecked on subscription deals</b></td><td>17 lines without SSP; subscription quotes rejected 59–63%</td><td>High</td><td>Low–medium</td><td><span class="tag w1">Quick win</span></td></tr>
+        <tr><td class="rk">3</td><td><b>ASC 606 unchecked on subscription deals</b></td><td>17 lines without SSP; 67 of 85 quotes mix licence models; 27 overage lines; subscription quotes rejected 59–63%</td><td>High · non-negotiable (C4)</td><td>Low for the SSP check; medium for allocation and overage</td><td><span class="tag w1">Quick win</span> + <span class="tag w2">Day-90 build</span></td></tr>
         <tr><td class="rk">4</td><td><b>Pricing built twice</b></td><td>Excel re-typed into CPQ; 6.4h admin per deal</td><td>High</td><td>Medium</td><td><span class="tag w2">Day-90 build</span></td></tr>
         <tr><td class="rk">5</td><td><b>Every deal goes to a person</b></td><td>12% auto-approval; 81% of deals pull in FBS</td><td>High</td><td>Medium (threshold needs GCF sign-off)</td><td><span class="tag w2">Day-90 build</span></td></tr>
         <tr><td class="rk">6</td><td><b>Black-box status</b></td><td>13 quotes, €14.5M, waiting 12–40 days with no visibility</td><td>Medium</td><td>Medium</td><td><span class="tag w2">Day-90 build</span></td></tr>
         <tr><td class="rk">7</td><td><b>Any change restarts everything</b></td><td>Median 1.8 re-submissions; full re-approval on small edits</td><td>Medium</td><td>High (workflow change)</td><td><span class="tag w3">Next 90</span></td></tr>
-        <tr><td class="rk">8</td><td><b>Offline approvals and bypasses</b></td><td>3.4% bypass rate; no record of the decision</td><td>Medium (risk)</td><td>Medium</td><td><span class="tag w3">Next 90</span></td></tr>
+        <tr><td class="rk">8</td><td><b>Offline approvals and bypasses</b></td><td>3.4% bypass rate; 43 of 43 approvals and 13 of 13 waivers carry no rationale</td><td>High · required (C3)</td><td>Medium</td><td><span class="tag w2">Day-90 build</span></td></tr>
         <tr><td class="rk">9</td><td><b>Renewals slipping</b></td><td>7 high-risk renewals, €6.2M ARR, no CRE engaged</td><td>High</td><td>Medium (separate stream)</td><td><span class="tag w3">Next 90</span></td></tr>
       </tbody>
     </table>
@@ -482,6 +486,7 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
       <div class="eg"><dt>Like</dt><dd>Sending a visa form and getting it back two weeks later because one box was empty.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Fribourg Analytics SA</b>, a €195k upsell (Q-2025-00006). The quote already carried 6 warning flags and the ML score said 0.87, “likely to pass”. It waited 10 days and was rejected for a data error.</dd></div>
       <div><dt>Evidence</dt><dd>41 of 49 rejected quotes (84%) were rejected for mistakes like these</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C6</b> The check runs while the quote is built and adds no new fields: it reads what CPQ already holds. <b>C2</b> Read-only on CPQ. <b>C3</b> If the seller submits despite a warning, the override and the reason are logged. <b>C7</b> Warn, don't hard-block: a hard block at quarter end could push a booking, and its commission, into the next period.</dd></div>
       <div><dt>Why this rank</dt><dd>The biggest cause of delay, and the rules already exist in the data, so checking them before submit is easy</dd></div>
     </dl></article>
     <article class="ex"><header><span class="rk">2</span><h4>Flags and rejections nobody can read</h4><span class="tag w1">Quick win</span></header><dl>
@@ -490,20 +495,23 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
       <div class="eg"><dt>Like</dt><dd>Homework handed back marked “wrong” with no comment.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Bochum Industrial GmbH</b>, a €328k renewal (Q-2025-00004, version 2). Rejected after 8 days with no comment from the approver. Only the reason code says the MCCA contract terms were missing.</dd></div>
       <div><dt>Evidence</dt><dd>33 of 82 rejections have no comment; many others say only “Please address the flagged items”</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C3</b> This is a compliance gap, not just a usability one. The brief says every decision, waiver and flag resolution needs a rationale; today 33 of 82 rejections, 43 of 43 approvals and 13 of 13 waivers have none. So the fix covers approvals and waivers too, not only rejections. <b>C1</b> Approvers keep their decision; we only make them record why. <b>C6</b> Approvers pick a reason code and can add a line; the agent drafts the plain-words note for the seller.</dd></div>
       <div><dt>Why this rank</dt><dd>It's why the same deal keeps coming back. Easy fix: explain each flag in plain words and require a reason for every rejection</dd></div>
     </dl></article>
-    <article class="ex"><header><span class="rk">3</span><h4>ASC 606 unchecked on subscription deals</h4><span class="tag w1">Quick win</span></header><dl>
+    <article class="ex"><header><span class="rk">3</span><h4>ASC 606 unchecked on subscription deals</h4><span class="tag w1">Quick win + Day-90</span></header><dl>
       <div><dt>Where</dt><dd>Step 3: entering the quote</dd></div>
       <div><dt>In plain words</dt><dd>An accounting rule says every subscription product line needs a selling price (SSP) so revenue can be booked correctly. The tool doesn't check for it, so deals are rejected for it later.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd>The same Bochum quote has a <b>€331k Analytics ML Platform</b> line (subscription + overage) with no SSP. Fribourg's quote has <b>€124k of HCM Integration Credits</b> (consumption), also with no SSP. Approvers keep writing: “SSP for Consumption line not documented. Required for ASC 606 compliance.”</dd></div>
       <div><dt>Evidence</dt><dd>17 subscription lines have no SSP; 20 of 66 products have none published. Subscription deals are rejected 59–63% of the time, against 17% for one-off licences</dd></div>
-      <div><dt>Why this rank</dt><dd>Nexlara wants to go from 20% to 80% subscription revenue, so this gets worse every year. Checking that an SSP exists is simple; the deeper accounting rules take more work, hence low–medium effort</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C4</b> Non-negotiable, and wider than SSP. The brief names three tests: performance obligations, price allocation using SSPs, and variable consideration. In the data, 67 of 85 quotes mix licence models (several performance obligations to split the price across), and 27 lines carry overage (variable consideration). <b>C5</b> The fix must make subscription quoting easier than perpetual, not harder. Today 15 perpetual lines are still quoted, all on SKUs that are deprecated or under sunset notice, and 5 net-new perpetual quotes are worth €5.6M. The check should point sellers to the successor subscription SKU.</dd></div>
+      <div><dt>Why this rank</dt><dd>Nexlara wants to go from 20% to 80% subscription revenue, so this gets worse every year. Checking that an SSP exists is a quick win. Splitting the price across obligations and handling overage needs the Day-90 compliance agent and a sign-off from Revenue Accounting. Both parts are in scope, because C4 is non-negotiable</dd></div>
     </dl></article>
     <article class="ex"><header><span class="rk">4</span><h4>Pricing built twice</h4><span class="tag w2">Day-90 build</span></header><dl>
       <div><dt>Where</dt><dd>Steps 2–3: the Excel offer, then the quote in the tool</dd></div>
       <div><dt>In plain words</dt><dd>The seller builds a price in Excel for the customer, then re-types every line into CPQ by hand. Double work, and the source of the typos.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Antwerp Logistics NV</b>, a €1.45M upsell (Q-2025-00020). By version 4 it was still being rejected for a price below the floor (LEP). The floor sits in the Pricing App, but the price was set in Excel and typed into CPQ, so nobody saw the clash until an approver did.</dd></div>
       <div><dt>Evidence</dt><dd>6.4 hours of admin per deal; the target is 2.5</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C2</b> The agent writes the quote into CPQ, and CPQ stays the system of record. Excel stops being where the price is calculated; it doesn't replace CPQ. <b>C6</b> This is the biggest cut in seller work (6.4h → 2.5h), the main reason sellers will adopt the tool. <b>C3</b> Each line keeps a link to the offer it came from, so the price can be traced.</dd></div>
       <div><dt>Why this rank</dt><dd>An agent that builds the CPQ quote from the offer needs a connection to the tool, which is more work than a check</dd></div>
     </dl></article>
     <article class="ex"><header><span class="rk">5</span><h4>Every deal goes to a person</h4><span class="tag w2">Day-90 build</span></header><dl>
@@ -512,13 +520,15 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
       <div class="eg"><dt>Like</dt><dd>A manager signing off every €10 coffee expense.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Schmidt Pharma</b>, a small €69k deal on standard terms (Q-2025-00046). It still went to a person, reached version 3, and took 17 days to approve. <b>Lausanne Digital SA</b>, €66k on standard terms, also waited for a human.</dd></div>
       <div><dt>Evidence</dt><dd>Only 12% of deals are auto-approved; the target is 35%</dd></div>
-      <div><dt>Why this rank</dt><dd>Auto-approval needs a clear rule for what counts as safe, and Mia (GCF) must agree it first</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C1</b> Auto-approval applies only below an agreed value and risk threshold. Every DoA tier above it stays human, and the routing agent can't approve above its threshold. <b>C3</b> An auto-approval is logged with the rule version as the actor, the time, and the checks it passed. <b>C4/C5</b> A quote is auto-approved only if its ASC 606 checks pass and it has no deprecated or sunset SKUs. This catches the Schmidt example: its quote includes ERP Full Suite (Perpetual), which is under sunset notice, so it should go to a person or be moved to the successor SKU. Lausanne (subscription and consumption, all SSPs on file) is the clean case. <b>C7</b> Flag it: faster approval books deals sooner, so commission moves earlier. Comp policy must confirm that's fine.</dd></div>
+      <div><dt>Why this rank</dt><dd>Auto-approval needs a clear rule for what counts as safe, and Mia (GCF) must agree it first, inside the DoA thresholds (C1)</dd></div>
     </dl></article>
     <article class="ex"><header><span class="rk">6</span><h4>Black-box status</h4><span class="tag w2">Day-90 build</span></header><dl>
       <div><dt>Where</dt><dd>Step 5: waiting for approval</dd></div>
       <div><dt>In plain words</dt><dd>Once a deal is submitted, the seller can't see where it is, who has it or how long it will take, so they chase approvers by email.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Baltimore Shipping</b> (€285k, Q-2025-00047) has been waiting <b>40 days</b>; <b>Maastricht Financial</b> (€2.33M, Q-2025-00052) <b>38 days</b>. Neither seller can see who has the quote or why.</dd></div>
       <div><dt>Evidence</dt><dd>13 quotes worth €14.5M are waiting right now, for 12 to 40 days</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C3</b> The same event trail that shows status is the audit log, so building it once serves both. <b>C6</b> The seller asks “where is my deal?” in one place instead of emailing. <b>C2</b> Status is read from CPQ's approval records; we keep no separate copy.</dd></div>
       <div><dt>Why this rank</dt><dd>Visibility doesn't approve anything faster, but it ends the chasing and shows where deals get stuck</dd></div>
     </dl></article>
     <article class="ex"><header><span class="rk">7</span><h4>Any change restarts everything</h4><span class="tag w3">Next 90</span></header><dl>
@@ -527,30 +537,48 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
       <div class="eg"><dt>Like</dt><dd>Fixing one spelling mistake in a contract and having the whole board re-sign it.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Van der Berg Holdings</b>, a restructure in DACH, went through 4 versions: rejected for a data error at version 3, then again at version 4 for an unresolved flag. Each round restarted every check and cost about two weeks.</dd></div>
       <div><dt>Evidence</dt><dd>Quotes are resubmitted 1.8 times on average; each loop costs about 9–10 days</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C1</b> Re-approve only what changed, but a change that crosses a DoA threshold (a bigger discount, a higher ACV) still goes to every tier that threshold calls for. <b>C3</b> Each version records what changed and which approvals it kept or reopened, so an auditor can see why an approver didn't look again.</dd></div>
       <div><dt>Why this rank</dt><dd>It means changing how the approval workflow itself works, the hardest change. Fixing problems 1 and 2 already removes most of these loops</dd></div>
     </dl></article>
-    <article class="ex"><header><span class="rk">8</span><h4>Offline approvals and bypasses</h4><span class="tag w3">Next 90</span></header><dl>
+    <article class="ex"><header><span class="rk">8</span><h4>Offline approvals and bypasses</h4><span class="tag w2">Day-90 build</span></header><dl>
       <div><dt>Where</dt><dd>Step 5: approval</dd></div>
       <div><dt>In plain words</dt><dd>Some deals are approved on a phone call or in a Teams chat, with nothing recorded in the system: an audit and fairness risk.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd>The brief describes CFOs giving verbal approval on a call. In the data, flag <b>DHI-AB-001</b> (“approval bypass referenced without documentation”) appears 5 times: a deal mentions an approval that exists nowhere in the system.</dd></div>
       <div><dt>Evidence</dt><dd>3.4% bypass rate; the target is under 1%. The restricted file approval_bypass_log.csv can be released if you ask the right questions</dd></div>
-      <div><dt>Why this rank</dt><dd>It's more a risk than a speed problem</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C3</b> This is a stated requirement: every bypass must be logged with actor, time and rationale. Today it's 3.4% of deals with no record, and the sample approval events record only first approvers, never a Super, GCF, CFO or Board decision. That's why it moves forward into the Day-90 build, alongside the audit log. <b>C1</b> A verbal approval becomes a record the named approver confirms in one tap. It doesn't become a way around the DoA. <b>C7</b> If a bypassed deal was booked early, the record shows whose commission it affected.</dd></div>
+      <div><dt>Why this rank</dt><dd>Moved up from Next 90: C3 makes the audit trail a must-have, and the audit log is already part of the Day-90 build</dd></div>
     </dl></article>
     <article class="ex"><header><span class="rk">9</span><h4>Renewals slipping</h4><span class="tag w3">Next 90</span></header><dl>
       <div><dt>Where</dt><dd>The renewal journey, before a customer's contract ends</dd></div>
       <div><dt>In plain words</dt><dd>Some existing customers likely to leave have no renewal executive (CRE) working with them yet.</dd></div>
       <div class="nx"><dt>At Nexlara</dt><dd><b>Bratislava Group</b>: €1.33M ARR, churn risk 0.94 out of 1, using only a third of the product (adoption 0.33), facing a 10.4% price rise, contract ending in 265 days, and no renewal executive assigned yet.</dd></div>
       <div><dt>Evidence</dt><dd>7 high-risk renewals worth €6.2M a year have no CRE engaged; 9 customers combine low product use with a price rise above 7%, a churn warning sign</dd></div>
+      <div class="cs"><dt>Constraints (brief §10)</dt><dd><b>C5</b> A renewal is the natural moment to move a customer from perpetual to subscription. Only 1 of 21 renewal quotes is still perpetual (Q-2025-00023, rejected), and the rescue should keep it that way. <b>C4</b> A renewal with a price rise or a move to subscription is a new contract under ASC 606, so the same compliance checks apply. <b>C7</b> Flag it: assigning a CRE earlier may change who gets the renewal commission.</dd></div>
       <div><dt>Why this rank</dt><dd>High value, but a separate track from approvals. We reuse the same engine for it after the first 90 days</dd></div>
     </dl></article>
   </div>
   <p class="connect"><b>How they connect.</b> Problems 1, 2 and 3 cause the rejections, so fixing them first stops most of the restarts (7) and the wasted days. Then 4 and 5 save seller and approver time, and 6 makes the wait visible. 8 and 9 add trust and protect revenue later.</p>
 
+  <h3>Checked against the brief's key constraints (§10)</h3>
+  <p class="muted">Every fix above has to respect these seven rules. The cards above say how; this table says what each rule changed in the plan.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Constraint</th><th>Problems it touches</th><th>What it changed in the plan</th></tr></thead>
+    <tbody>
+      <tr><td><b>C1</b> DoA is non-negotiable above thresholds</td><td>2, 5, 7, 8</td><td>Auto-approval only below an agreed value and risk threshold; a change that crosses a threshold still goes up the chain</td></tr>
+      <tr><td><b>C2</b> D365 CPQ stays the system of record</td><td>1, 4, 6</td><td>Agents read from and write to CPQ; no separate quote store, and Excel is retired as the place prices are calculated</td></tr>
+      <tr><td><b>C3</b> Every decision, bypass, waiver and flag resolution logged with actor, time and rationale</td><td>1, 2, 5, 7, 8</td><td>A reason required on approvals and waivers too, not only rejections; offline approvals moved forward into the Day-90 build</td></tr>
+      <tr><td><b>C4</b> ASC 606: performance obligations, SSP allocation, variable consideration</td><td>3, 5, 9</td><td>Problem 3 now covers price allocation and overage, not only whether an SSP exists; auto-approval requires the 606 checks to pass</td></tr>
+      <tr><td><b>C5</b> Move to 80% recurring</td><td>3, 5, 9</td><td>The pre-check points sunset perpetual SKUs to their subscription successors; no auto-approval for quotes with sunset SKUs</td></tr>
+      <tr><td><b>C6</b> No extra work for sellers</td><td>1, 2, 4, 6</td><td>Checks read existing data and add no fields; the agent drafts plain-words notes; problem 4 is the main reason sellers will adopt the tool</td></tr>
+      <tr><td><b>C7</b> Flag any effect on commission</td><td>1, 5, 8, 9</td><td>Flagged three ways: auto-approval moves commission earlier; a hard pre-check block could push it later, so it warns instead; earlier CRE assignment may change who is paid</td></tr>
+    </tbody>
+  </table></div>
+
   <h3>The approach: quick wins first, then the full solve</h3>
   <div class="waves">
     <div class="wave"><span class="when" style="color:var(--good)">Wave 1 · Quick wins · weeks 0–4</span><h3>Catch it and explain it</h3><ul><li>Pre-check on existing CPQ data: LEP, phasing, MCCA, SSP, auto-attach justification</li><li>Every DHI flag explained in plain language, with the fix</li><li>A reason required on every rejection</li><li>Read-only on CPQ: no integration risk</li></ul><p class="res">Moves <b>first-pass rate</b> and <b>re-submissions</b>. Replay: 33% → 82%.</p></div>
-    <div class="wave"><span class="when" style="color:var(--accent)">Wave 2 · Day-90 build · weeks 4–12</span><h3>Build once, route by risk</h3><ul><li>Quote prep agent: offer to CPQ quote, no re-typing</li><li>Compliance agent for ASC 606</li><li>Routing agent: auto-approve below the agreed threshold, decision pack above it</li><li>Conversational layer and audit log</li></ul><p class="res">Moves <b>AE admin</b>, <b>FBS cost</b>, <b>auto-approval</b> and <b>cycle time</b>.</p></div>
-    <div class="wave"><span class="when" style="color:var(--warn)">Wave 3 · Next 90 days</span><h3>Remove the restarts, then scale</h3><ul><li>Re-approve only what changed</li><li>Pre-approved configuration catalogue</li><li>Offline approvals captured as records</li><li>Renewal rescue on the same engine</li><li>DACH → North America → the other regions</li></ul><p class="res">Moves <b>ARR lost</b>, <b>bypass rate</b>, <b>quarter-end backlog</b> and <b>renewal churn</b>.</p></div>
+    <div class="wave"><span class="when" style="color:var(--accent)">Wave 2 · Day-90 build · weeks 4–12</span><h3>Build once, route by risk</h3><ul><li>Quote prep agent: offer to CPQ quote, no re-typing</li><li>Compliance agent for ASC 606: performance obligations, SSP allocation and overage (C4)</li><li>Routing agent: auto-approve below the agreed threshold, decision pack above it</li><li>Conversational layer and audit log, with offline approvals captured as records (C3)</li></ul><p class="res">Moves <b>AE admin</b>, <b>FBS cost</b>, <b>auto-approval</b>, <b>cycle time</b> and <b>bypass rate</b>.</p></div>
+    <div class="wave"><span class="when" style="color:var(--warn)">Wave 3 · Next 90 days</span><h3>Remove the restarts, then scale</h3><ul><li>Re-approve only what changed</li><li>Pre-approved configuration catalogue</li><li>Renewal rescue on the same engine</li><li>DACH → North America → the other regions</li></ul><p class="res">Moves <b>ARR lost</b>, <b>quarter-end backlog</b> and <b>renewal churn</b>.</p></div>
   </div>
 
   <h3>The outcome</h3>
@@ -1132,6 +1160,76 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
     <div class="slice"><div class="name">Excel-to-CPQ single pricing record<small>High value, but a heavy integration story for one day.</small></div><span class="dots">●●●<i>●</i></span><span class="dots">●<i>●●●</i></span><span class="dots">●●<i>●●</i></span></div>
   </div>
   <p class="muted">These scores are a starting opinion for your team to argue with. A strong pitch often prototypes one slice and shows the others on the roadmap.</p>
+  <a class="next" href="#agent"><b>Next · The agent</b>How the pre-submission check works, and who corrects what</a>
+</section>
+
+<section id="agent">
+  <div class="sec-head">
+    <div class="eyebrow">The agent · Pre-submission deal check</div>
+    <h2>The agent finds the problem and points to the fix. The AE corrects the quote.</h2>
+    <p class="muted">Today a quote goes to approval without anyone checking it is complete, so the approver finds the gaps and rejects it. The agent runs those checks before submit, explains each risk in plain words, and proposes the fix. The AE still owns the quote: they correct it, then submit a quote that is much more likely to pass first time.</p>
+  </div>
+
+  <h3>1 · Which data do we correct? Not the historical files</h3>
+  <div class="rule-groups">
+    <div class="rgroup">
+      <span class="tag data">Historical CSVs</span>
+      <p><b>Leave as they are.</b> They are our evidence. The rejection codes and approver comments tell us which checks matter, and replaying the 49 rejected quotes through the agent shows it would have caught 41 of them. If we cleaned the files, we would lose the proof. The mission says the same: show it working on messy data, don't clean it.</p>
+    </div>
+    <div class="rgroup">
+      <span class="tag agent">Live quote</span>
+      <p><b>Corrected by the AE, guided by the agent.</b> While the quote is being prepared, the agent lists what is missing or wrong, why it would be rejected, and the fix. The AE accepts the fix or supplies what is missing, then submits.</p>
+    </div>
+  </div>
+
+  <h3>2 · Should the agent correct things itself? Mostly no</h3>
+  <p class="muted">Our ground rule is "agent proposes, a person confirms". The AE answers for the quote, to the approver and for ASC 606, and the agent can be wrong. So every issue lands in one of three buckets, and none changes the quote without the AE's click.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Bucket</th><th>What the agent does</th><th>What the AE does</th><th>Examples from our data</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag w1">Housekeeping</span><br>Mechanical, no business judgement</td><td>Prepares the fix</td><td>One click accepts all of them together</td><td>Header ACV doesn't match the sum of the BOM lines; currency inconsistent; end date before start date</td></tr>
+      <tr><td><span class="tag w2">Suggested fix</span><br>The answer is in our own data, but it changes the deal</td><td>Proposes the value and where it came from</td><td>Accepts or rejects each one</td><td>SSP missing on a Consumption line: fill it in from <code>sku_catalogue.ssp_published_eur</code>. Net price below LEP: raise it to the LEP. Deprecated or sunset SKU: swap to <code>successor_sku_id</code></td></tr>
+      <tr><td><span class="tag w3">AE must provide</span><br>Needs a person or a document</td><td>Explains what is needed and from whom; drafts text where it can</td><td>Gets the sign-off or writes the justification</td><td>MCCA not signed; Legal sign-off for custom T&amp;Cs (clause 8.3); customer acceptance of an auto-attached AI unit; justification and margin analysis for a discount above the SKU's ceiling</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">The agent warns, it doesn't hard-block (C7: a block at quarter end could push a booking and its commission into the next period). If the AE submits with a red item open, the override and their reason are logged (C3).</p>
+
+  <h3>3 · The checklist comes from why quotes were rejected</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Rejection reason</th><th class="num">Quotes</th><th>Check the agent runs</th><th>Bucket</th></tr></thead>
+    <tbody>
+      <tr><td><b>DATA_ERROR</b></td><td class="num">11</td><td>Dates valid; term is 1, 2 or 3 years (DHI-C-001); totals add up; currency consistent</td><td><span class="tag w1">Housekeeping</span></td></tr>
+      <tr><td><b>MISSING_MCCA</b></td><td class="num">8</td><td>If T&amp;Cs are "MCCA Fallback", <code>mcca_status</code> must be Signed</td><td><span class="tag w3">AE must provide</span></td></tr>
+      <tr><td><b>DHI_FLAG_UNRESOLVED</b></td><td class="num">8</td><td>No Blocker flag still Open; every flag has a mitigation comment (76 flags have none today)</td><td><span class="tag w3">AE must provide</span>, text drafted</td></tr>
+      <tr><td><b>PHASING_NONCOMPLIANT</b></td><td class="num">7</td><td>Year 1 is at least 50% of ACV</td><td><span class="tag w2">Suggested fix</span></td></tr>
+      <tr><td><b>NONSTANDARD_TC</b></td><td class="num">6</td><td>Custom T&amp;Cs need a Legal sign-off attached</td><td><span class="tag w3">AE must provide</span></td></tr>
+      <tr><td><b>MISSING_JUSTIFICATION</b></td><td class="num">5</td><td>A discount above the SKU's <code>standard_discount_ceiling_pct</code> needs a justification and margin analysis</td><td><span class="tag w3">AE must provide</span>, text drafted</td></tr>
+      <tr><td><b>PRICE_BELOW_LEP</b></td><td class="num">2</td><td>Net price is at or above LEP on every line</td><td><span class="tag w2">Suggested fix</span></td></tr>
+      <tr><td><i>From approver comments</i></td><td class="num">—</td><td>SSP documented on every Consumption and Overage line (17 lines miss it); auto-attached AI unit has customer confirmation (DHI-C-003)</td><td><span class="tag w2">Suggested fix</span> / <span class="tag w3">AE must provide</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">APPROVER_ESCALATION (2) isn't a data gap, so it isn't a check. The agent can still warn early that a high-value deal will go to the Board.</p>
+
+  <h3>4 · How to build it</h3>
+  <div class="rule-groups">
+    <div class="rgroup">
+      <span class="tag rules">1 · Rules engine</span>
+      <p>The checklist above as plain, testable code. The same quote always gets the same answer, so this is where the trust comes from.</p>
+    </div>
+    <div class="rgroup">
+      <span class="tag agent">2 · AI layer</span>
+      <p>Explains each issue like a colleague ("11 past quotes were rejected for this"), drafts justifications and mitigation notes, and spots vague text such as "Needs more detail on the business case".</p>
+    </div>
+    <div class="rgroup">
+      <span class="tag people">3 · What the AE sees</span>
+      <p>A readiness status (Ready / Fix needed / Needs approval) and a list of issues. Each issue shows what is wrong, which line it is on, why it matters, the fix and the fix bucket.</p>
+    </div>
+    <div class="rgroup">
+      <span class="tag flow">4 · Audit log</span>
+      <p>Every accepted fix, every override and its reason, and the rule version. The approver can see what changed and why.</p>
+    </div>
+  </div>
+  <p class="connect"><b>In one line:</b> the agent catches problems early and points to the fix; the AE corrects the quote and submits it.</p>
   <a class="next" href="#mission"><b>Next · Step 12</b>That slice, running at day 90</a>
 </section>
 
@@ -1214,7 +1312,7 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
 
   <h3>Next 90 days</h3>
   <div class="reframe">
-    <div><h3>Priorities</h3><ul><li>Auto-approval for pre-approved corporate configurations</li><li>Delta re-approval: only re-route what changed</li><li>Capture offline approvals as records (bypass 3.4% → &lt;1%)</li></ul></div>
+    <div><h3>Priorities</h3><ul><li>Auto-approval for pre-approved corporate configurations</li><li>Delta re-approval: only re-route what changed</li><li>Bypass 3.4% → &lt;1%, using the offline-approval records built by day 90</li></ul></div>
     <div><h3>Scale-up path</h3><ul><li>DACH first, then North America, then the other three geographies</li><li>Renewal rescue on the same engine: 7 high-risk renewals, €6.2M ARR, no CRE yet</li><li>Retire DMT and AskQ2C as their functions move into CPQ</li></ul></div>
     <div><h3>Leadership asks</h3><ul><li>Agree the auto-approval threshold with GCF and the MU CFO</li><li>Publish missing SSPs (20 of 66 SKUs)</li><li>Name owners for agent rules and guardrails</li><li>Confirm any commission-timing impact</li></ul></div>
   </div>
@@ -1431,10 +1529,10 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
       <tr><td>1. DoA non-negotiable above thresholds</td><td><span class="tag w1">Covered</span></td><td>Step 12: approvers decide above threshold</td></tr>
       <tr><td>2. D365 CPQ stays the system of record</td><td><span class="tag w1">Covered</span></td><td>Step 12</td></tr>
       <tr><td>3. Every decision, bypass, waiver and flag resolution logged with actor, time, rationale</td><td><span class="tag w1">Covered</span></td><td>Step 12, workflow “Record” row</td></tr>
-      <tr><td>4. ASC 606: performance obligations, SSP allocation, <b>variable consideration</b> (overage, true-ups)</td><td><span class="tag w3">Partly</span></td><td>SSP is covered. Performance obligations, price allocation and overage/true-up handling are not</td></tr>
+      <tr><td>4. ASC 606: performance obligations, SSP allocation, <b>variable consideration</b> (overage, true-ups)</td><td><span class="tag w3">Partly</span></td><td>Planned in Step 2, problem 3 (Day-90 compliance agent); the prototype shows the SSP check only. Allocation and overage still need building and a Revenue Accounting sign-off</td></tr>
       <tr><td>5. Licence transition to 80% recurring</td><td><span class="tag w1">Covered</span></td><td>Step 4 story</td></tr>
       <tr><td>6. Seller experience: no extra work for AEs</td><td><span class="tag w1">Covered</span></td><td>Steps 3 and 12. Needs proof in the Lars demo</td></tr>
-      <tr><td>7. Compensation: flag any effect on commission timing</td><td><span class="tag w3">Partly</span></td><td>Only listed as an ask. State it plainly: auto-approval books deals sooner (earlier commission); the pre-check blocks submitting a quote with errors</td></tr>
+      <tr><td>7. Compensation: flag any effect on commission timing</td><td><span class="tag w3">Partly</span></td><td>Flagged in Step 2 (problems 1, 5, 8, 9): auto-approval moves commission earlier, the pre-check warns rather than blocks, CRE assignment may change who is paid. Comp policy still needs to confirm</td></tr>
     </tbody>
   </table></div>
 
