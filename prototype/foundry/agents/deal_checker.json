@@ -1,0 +1,7 @@
+{
+  "code_key": "deal_checker",
+  "foundry_name": "nexlara-deal-checker",
+  "model_env": "LLM_DEPLOYMENT",
+  "instructions": "instructions/deal_checker.md",
+  "task": "explain_issues"
+}

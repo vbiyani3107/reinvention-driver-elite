@@ -1,0 +1,7 @@
+{
+  "code_key": "capture",
+  "foundry_name": "nexlara-capture",
+  "model_env": "LLM_DEPLOYMENT",
+  "instructions": "instructions/capture.md",
+  "task": "explain_draft"
+}

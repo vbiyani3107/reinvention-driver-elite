@@ -1,0 +1,7 @@
+{
+  "code_key": "configuration",
+  "foundry_name": "nexlara-configuration",
+  "model_env": "LLM_DEPLOYMENT",
+  "instructions": "instructions/configuration.md",
+  "task": "explain_issues"
+}
