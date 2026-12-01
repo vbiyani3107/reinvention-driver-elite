@@ -300,6 +300,26 @@ a.next:hover{background:var(--accent-soft)}
 .gloss dd{margin:0}
 .gloss .tbc{color:var(--warn);font:700 .68rem/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-left:4px}
 footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:.82rem;color:var(--muted)}
+/* ground rules */
+.rule-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.rgroup{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;gap:10px;align-content:start;min-width:0}
+.rgroup .tag{justify-self:start}
+.rgroup ol{margin:0;padding-left:20px;display:grid;gap:8px;font-size:.92rem}
+.never{display:flex;flex-wrap:wrap;gap:8px}
+.never span{font:600 .82rem/1.3 var(--body);background:var(--bad-soft);color:var(--bad);padding:6px 10px;border-radius:6px}
+.spec{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:18px}
+.spec dl{margin:0;display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px 16px;font-size:.92rem}
+.spec dt{font:700 .72rem/1.6 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.spec dd{margin:0}
+@media (max-width:600px){.spec dl{grid-template-columns:1fr;gap:2px}.spec dd{margin-bottom:10px}}
+.gate{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:.92rem}
+.gate li{padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.gate li::before{content:"☐ ";color:var(--accent);font-weight:700}
+.spec-head{display:grid;gap:6px;margin-bottom:14px}
+.spec-head .tag{justify-self:start}
+.spec + .spec{margin-top:4px}
+ol.finds{margin:0;padding-left:20px;display:grid;gap:6px}
+ol.finds .tag{margin-left:4px;vertical-align:1px}
 </style>
 
 <div class="wrap">
@@ -330,6 +350,7 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-si
   <a href="#diagnose"><b>8</b> Causes</a>
   <a href="#questions"><b>9</b> Questions</a>
   <a href="#good"><b>10</b> Good</a>
+  <a href="#rules"><b>R</b> Rules</a>
   <a href="#prioritise"><b>11</b> Prioritise</a>
   <a href="#mission"><b>12</b> Day 90</a>
   <a href="#value"><b>13</b> Value</a>
@@ -925,6 +946,174 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-si
     <div class="principle"><h3>Decision-ready for approvers</h3><p>An approver sees what is different, why, and what it risks, on one screen.</p></div>
     <div class="principle"><h3>The compliant route is the fast route</h3><p>Bypassing gives no speed advantage, so the audit trail stays whole by default.</p></div>
   </div>
+  <a class="next" href="#rules"><b>Next · Ground rules</b>The constraints every idea and every demo must respect</a>
+</section>
+
+<section id="rules">
+  <div class="sec-head">
+    <div class="eyebrow">Ground rules · Before we brainstorm</div>
+    <h2>Ground rules: what every idea and every demo must respect</h2>
+    <p class="muted">The gate between "what good looks like" and "what we build". Use the brief's hard constraints to filter ideas. Our own design rules shape how agents behave, and the sprint rules shape the demos. An idea that breaks a hard constraint is out, however clever it is.</p>
+  </div>
+
+  <h3>1 · Hard constraints from the brief (non-negotiable)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Constraint</th><th>What it means for our design</th><th>How the demo proves it</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td><b>Delegation of Authority (DoA) stays</b> for deals above the thresholds</td><td>We change <i>how</i> approvals are presented, routed and tracked. Only deals below a defined risk and value threshold are auto-approved. An agent never approves above its authority.</td><td>An over-threshold deal routes to Mia. An attempt to auto-approve it is blocked and logged.</td></tr>
+      <tr><td class="num">2</td><td><b>D365 CPQ remains the system of record</b></td><td>Agents read from and write back to the quote. No shadow quote database. In the prototype, the local data copy stands in for CPQ.</td><td>Applying a fix updates the quote record, and we say "this is CPQ" out loud.</td></tr>
+      <tr><td class="num">3</td><td><b>Audit traceability</b></td><td>Every approval, bypass, waiver and DHI resolution is logged with actor, timestamp and rationale. That includes agent actions, plus the rule version and confidence.</td><td>An audit log screen shows every step of the demo path: who, when, why.</td></tr>
+      <tr><td class="num">4</td><td><b>ASC 606 enforced at quote time</b></td><td>Check SSP, performance obligations and variable consideration while the quote is built, especially for Subscription + Overage and Consumption lines.</td><td>A Consumption line with no SSP turns red before submit. The most common real rejection in the data is "SSP for Consumption line not documented" (11×).</td></tr>
+      <tr><td class="num">5</td><td><b>Licence shift to subscription</b> is strategic</td><td>Subscription quoting must get easier, not harder. Today subscription quotes are rejected ~60% of the time against 17% for perpetual, so this is where our fix has to land.</td><td>The hero quote is a subscription or consumption deal, not a perpetual one.</td></tr>
+      <tr><td class="num">6</td><td><b>Seller experience</b>: no extra work for AEs</td><td>Every screen removes work (no re-typing, fixes proposed for them). If a feature adds steps for Lars, cut it or automate it.</td><td>Show steps or hours before vs after for the same quote (6.4 h → 2.5 h target).</td></tr>
+      <tr><td class="num">7</td><td><b>No hidden compensation impact</b></td><td>If auto-approval, phasing rules or the subscription push change when or whether a commission is paid, say so explicitly. Never assume it away.</td><td>One line in the pitch: "Comp impact: none / flagged: …".</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2 · Our own design rules</h3>
+  <div class="rule-groups">
+    <div class="rgroup">
+      <span class="tag rules">How decisions are made</span>
+      <ol>
+        <li><b>Rules decide, AI explains.</b> Policy checks (LEP floor, year 1 ≥ 50% of ACV, SSP present, discount over 35% needs a justification, deprecated SKUs, 1–3 year term) are plain, testable code. The LLM only explains, summarises and chats.</li>
+        <li><b>Don't build on the current ML score.</b> It averages 0.53 for both approved and rejected deals, so it carries no signal.</li>
+        <li><b>Scrutiny matches risk.</b> Auto-approval needs: below the ACV threshold, no high-severity DHI flag, inside the discount band, ASC 606 checks green.</li>
+        <li><b>Re-check only what changed.</b> A fix re-runs only the affected checks and approvers.</li>
+      </ol>
+    </div>
+    <div class="rgroup">
+      <span class="tag people">Human in the loop</span>
+      <ol>
+        <li><b>Agent proposes, a person confirms.</b> No change to a quote without a click from its owner.</li>
+        <li><b>Every rejection has a reason code</b> and a comment. Today 40% of rejections have none.</li>
+        <li><b>Finance owns the rules.</b> Priya's team owns thresholds and policy, with versioning and a change log.</li>
+        <li><b>Plain language only.</b> Every flag reads like a colleague explaining it, with the line it points to and the fix.</li>
+      </ol>
+    </div>
+    <div class="rgroup">
+      <span class="tag flow">Safety and failure</span>
+      <ol>
+        <li><b>Fail to a person.</b> If CPQ is down or the agent isn't confident, the deal goes to a human with a clear message.</li>
+        <li><b>Kill switch.</b> Agents can be turned off, falling back to the manual process.</li>
+        <li><b>Compliant route = fast route.</b> Bypassing never gives a speed advantage, and offline approvals are captured into the record.</li>
+        <li><b>Track accuracy.</b> Did pre-check-green deals actually get approved? Repeated human overrides mean a rule needs fixing.</li>
+      </ol>
+    </div>
+  </div>
+  <p><b>The agent must never:</b></p>
+  <div class="never">
+    <span>Approve above DoA authority</span>
+    <span>Price below LEP</span>
+    <span>Waive an ASC 606 check</span>
+    <span>Edit another AE's deal</span>
+    <span>Send anything to a customer</span>
+    <span>Delete a record or log entry</span>
+    <span>Invent a number not in the data</span>
+  </div>
+
+  <h3>3 · Sprint and demo rules (the rules of the day)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Rule</th><th>What we do about it</th></tr></thead>
+    <tbody>
+      <tr><td><b>Runs on the synthetic CSVs</b>, not hardcoded placeholders; no real-world data</td><td>Pick the hero quote from <code>quote_header.csv</code>, a real rejected one. Mock the integrations, never the data.</td></tr>
+      <tr><td><b>Readable by a non-technical stakeholder</b></td><td>No JSON on screen. Statuses read Ready / Fix needed / Needs approval.</td></tr>
+      <tr><td><b>Only 3 free clarification sessions</b></td><td>Ask only what the data can't answer and what would change our direction. Best candidate: the DoA thresholds and the auto-approval limit (not in the brief or the data). Ask Priya or Mia.</td></tr>
+      <tr><td><b>At least 2 targeted demos</b>, each to a specific persona</td><td>Each demo has one assumption to test and one question to ask afterwards. Different content for Lars and for Mia.</td></tr>
+      <tr><td><b>Phase 1 deliverable in 90 days</b></td><td>Build on D365 CPQ, Power Platform, Copilot Studio and Azure AI. Name what is <i>not</i> in phase 1.</td></tr>
+      <tr><td><b>Future state names the DoA tiers</b> that remain and what triggers auto-approval</td><td>Write the auto-approval rule as one sentence and show it on screen.</td></tr>
+      <tr><td><b>Say what we would not build</b></td><td>Keep a visible "not now" list (for example renewals, Excel upload, tool retirement) on the roadmap slide.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>4 · Idea filter: run every brainstormed idea through this</h3>
+  <ul class="gate">
+    <li>Breaks none of the 7 hard constraints (if it breaks one, it's out)</li>
+    <li>Moves at least one KPI we committed to: first pass 54→80%, cycle 9.2→4.0 days, re-submissions 1.8→0.5, admin 6.4→2.5 h</li>
+    <li>Serves at least one "what good looks like" principle</li>
+    <li>Takes work away from Lars or Mia, and adds none</li>
+    <li>Works for subscription and consumption deals, not just perpetual</li>
+    <li>Can be shown on the synthetic data today, and built in D365 within 90 days</li>
+    <li>We can say who owns it at day 90</li>
+  </ul>
+
+  <h3>5 · Demo spec template: fill one per targeted demo</h3>
+  <div class="spec">
+    <dl>
+      <dt>Persona</dt><dd>Who sees it, and why their reaction matters (e.g. Lars, because adoption lives or dies with AEs)</dd>
+      <dt>Assumption to test</dt><dd>One sentence we could be wrong about (e.g. "AEs will accept an agent-proposed fix if it shows the rule and the line")</dd>
+      <dt>Slice shown</dt><dd>Which part of the future state (pre-check, routing, decision pack, audit)</dd>
+      <dt>Data used</dt><dd>Which CSVs and which real quote IDs</dd>
+      <dt>Constraints touched</dt><dd>Which of the 7 hard constraints this demo proves (by number)</dd>
+      <dt>Click path</dt><dd>3–5 steps, rehearsed, under 4 minutes</dd>
+      <dt>Question afterwards</dt><dd>The one thing we need from them that the data can't give us</dd>
+      <dt>Success signal</dt><dd>What reaction or answer means "keep going" vs "change direction"</dd>
+      <dt>What we'll change</dt><dd>Filled in after the demo: the decision it triggered</dd>
+    </dl>
+  </div>
+  <h3>6 · Draft demo specs: our two targeted demos</h3>
+  <p class="muted">Run them in this order. Demo 1 turns red deals green, and Demo 2 shows what happens to green deals. Every quote ID below is a real row in the synthetic data. The €250k threshold is a placeholder until Mia or Priya give us the real DoA limits.</p>
+
+  <div class="spec">
+    <div class="spec-head"><span class="tag people">Demo 1 · Lars Brandt, Senior AE</span><h3>"Fix it before you submit"</h3></div>
+    <dl>
+      <dt>Persona</dt><dd>Lars, because adoption lives or dies with AEs (constraint 6), and he absorbs every rejection as rework.</dd>
+      <dt>Assumption to test</dt><dd>An AE will apply an agent-proposed fix without calling FBS, provided it shows the rule, the exact line and the € effect. He won't feel it as extra work.</dd>
+      <dt>Slice shown</dt><dd>Pre-submission deal check (directions A + D): rules engine → plain-language explanation → apply fix → re-check only what changed.</dd>
+      <dt>Data used</dt><dd><b>Van der Berg Holdings</b>, OPP-2025-00089 (Corporate, DACH, ~€249k ACV, Restructure). Four versions, four rejections, four different reasons, <b>42 days</b> in approval in total: v1 Q-2025-00028 (unresolved flag, SSP), v2 Q-2025-00033 (phasing), v3 Q-2025-00008 (data error, "Several items need attention — see flags"), v4 Q-2025-00009 (unresolved flag).<br><b>Hero quote: v2, Q-2025-00033.</b> Files: <code>quote_header</code>, <code>bom_line_items</code>, <code>dhi_flags</code>, <code>sku_catalogue</code>, <code>approval_events</code>.</dd>
+      <dt>What the check finds</dt><dd>
+        <ol class="finds">
+          <li><b>Phasing.</b> Year 1 is below 50% of total ACV (the approver wrote 31%). Fix: move ACV into year 1. <span class="tag rules">agent fixes</span></li>
+          <li><b>ASC 606.</b> Auto-attached AI Capacity line NX-AI-CAP-ENT is Consumption with no SSP documented, and the catalogue has no published SSP for it. <span class="tag flow">hand to Finance</span> The agent can't invent an SSP, so it sends a request to Priya's team with the context.</li>
+          <li><b>Sunset SKU.</b> NX-ERP-FI-PP (ERP Finance, Perpetual) has a sunset notice for 31 Mar 2026. Its successor is NX-ERP-FI-TNT (subscription). Fix: swap to the successor. <span class="tag rules">agent fixes</span> This supports the licence shift (constraint 5) and <b>flags comp impact</b>: commission timing changes from perpetual to subscription (constraint 7).</li>
+        </ol>
+      </dd>
+      <dt>Constraints touched</dt><dd>2 (fix writes to the quote record) · 3 (each fix logged) · 4 · 5 · 6 · 7</dd>
+      <dt>Click path (≤ 4 min)</dt><dd>
+        <ol class="finds">
+          <li>Sign in as Lars → <i>My deals</i>. Van der Berg shows <b>Fix needed · 3 issues</b>, with "rejected 4 times, 42 days in approval".</li>
+          <li>Open the pre-check: three issues in plain language, each linked to its line, with the fix and its € effect.</li>
+          <li>Apply fixes 1 and 3 → confirm → only the affected checks re-run → status turns amber.</li>
+          <li>Issue 2: one click sends the SSP request to Finance. Status reads <b>Waiting on Finance</b>, not <i>Rejected</i>.</li>
+          <li>Close on before vs after: 4 submissions and 42 days, against one clean submission. Show the audit log lines.</li>
+        </ol>
+      </dd>
+      <dt>Question afterwards</dt><dd>"Would you apply these fixes yourself without calling FBS? If not, what's missing?"</dd>
+      <dt>Success signal</dt><dd><b>Keep going:</b> he applies the fixes without asking for the maths, or asks for it on his own deals.<br><b>Change direction:</b> he wants the calculation every time (show the working inline), or says the SKU swap would upset the customer (make swaps a suggestion, not a fix).</dd>
+      <dt>Prep before the demo</dt><dd>Reconcile year 1 %: the BOM lines give ~22%, the approver's comment says 31%. Pick one source and say which. Rehearse on a reset copy of the data.</dd>
+      <dt>What we'll change</dt><dd class="muted">Fill in after the demo.</dd>
+    </dl>
+  </div>
+
+  <div class="spec">
+    <div class="spec-head"><span class="tag data">Demo 2 · Mia Hoffmann, GCF Manager DACH</span><h3>"Only the deals that need you"</h3></div>
+    <dl>
+      <dt>Persona</dt><dd>Mia, because audit findings and quarter-end fires land on her, and her approvers fear losing control and being blamed for approved-but-problematic deals. Constraint 1 lives with her.</dd>
+      <dt>Assumption to test</dt><dd>Mia will accept auto-approval of small all-green deals if each one lands in an audit feed she can spot-check and pull back. She will decide big deals faster from a one-screen decision pack.</dd>
+      <dt>Slice shown</dt><dd>Risk-based routing + auto-approval + audit feed + approver decision pack (direction B).</dd>
+      <dt>The rule, on screen</dt><dd><b>Auto-approve only when:</b> ACV ≤ €250k (placeholder), MCCA signed, standard T&amp;Cs, and every pre-check is green: LEP, phasing, SSP, discount within the SKU's standard ceiling, no open DHI flag, no sunset SKU. Everything else follows the DoA chain unchanged.</dd>
+      <dt>Data used</dt><dd>
+        <b>Auto-approve case: Q-2025-00066, Vancouver Innovations</b> (Corporate, DACH, Subscription, €136k, MCCA signed, standard T&amp;Cs). It passes every rule, yet it took <b>4 approval touches</b> (approved, rejected, rejected, approved).<br>
+        <b>The pool:</b> 32 of 85 quotes (38%) are ≤ €250k with a signed MCCA and standard T&amp;Cs, right at the 35% auto-approval target. Only 2 are green today, so Demo 1's pre-check is what fills the pool.<br>
+        <b>Decision-pack case: Q-2025-00012, Antwerp Logistics NV</b> (Enterprise, DACH, Subscription, €1.58M ACV, escalated to the Board, events run to day 39, ML score 0.30). Open issues: NX-HCM-WELL-USR priced below LEP (46% discount), year 1 below 50%, auto-attached NX-AI-GEN-USR with no SSP, MCCA not signed.<br>
+        Files: <code>quote_header</code>, <code>approval_events</code>, <code>dhi_flags</code>, <code>bom_line_items</code>, <code>opportunity_pipeline</code>.
+      </dd>
+      <dt>Constraints touched</dt><dd>1 (above threshold stays with DoA, and a blocked attempt is logged) · 3 (audit feed) · 4 (ASC 606 status in the pack)</dd>
+      <dt>Click path (≤ 4 min)</dt><dd>
+        <ol class="finds">
+          <li>Sign in as Mia → <i>Decisions</i>. The queue holds only deals that need judgement, sorted by risk and age. A banner reads "1 deal auto-approved today".</li>
+          <li>Open the audit feed. Vancouver shows each check passed, the rule version and the time. <b>Pull back</b> sends it to manual review, so she stays in control.</li>
+          <li>Guardrail: try to auto-approve Antwerp → <b>blocked: above DoA threshold, Board tier</b>. The attempt is logged.</li>
+          <li>Open Antwerp's decision pack: what's unusual against policy, the AE's reasoning, each flag's status, ASC 606 status, MCCA, the DoA tier, similar past deals.</li>
+          <li>Reject with a reason code and a comment. Lars is notified with the exact line and the fix.</li>
+        </ol>
+      </dd>
+      <dt>Question afterwards</dt><dd>"What are the real DoA thresholds by tier, and with this audit feed, up to what ACV would you be comfortable auto-approving?"</dd>
+      <dt>Success signal</dt><dd><b>Keep going:</b> she names a number, or asks to set the threshold herself.<br><b>Change direction:</b> she refuses auto-approval at any size → fall back to "one-click approve with the pack" (a human still clicks). If she asks for sampling → add a spot-check rate (for example 1 in 10).</dd>
+      <dt>Prep before the demo</dt><dd>Label €250k as a placeholder on screen. Check that Vancouver's four events show in the right order. Keep Antwerp's numbers to the ones on the BOM lines.</dd>
+      <dt>What we'll change</dt><dd class="muted">Fill in after the demo.</dd>
+    </dl>
+  </div>
+
   <a class="next" href="#prioritise"><b>Next · Step 11</b>Which slice we build first, and why</a>
 </section>
 
