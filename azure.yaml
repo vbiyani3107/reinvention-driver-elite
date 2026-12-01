@@ -1,0 +1,28 @@
+# Reinvention Driver Elite: Deal Assistant (spec section 11)
+name: reinvention-driver-elite
+services:
+  app:
+    project: ./prototype
+    host: containerapp
+    language: python
+    docker:
+      path: ./Dockerfile
+      context: ..
+      remoteBuild: true
+hooks:
+  preprovision:
+    posix:
+      shell: sh
+      run: ./scripts/hooks/preprovision.sh
+  postprovision:
+    posix:
+      shell: sh
+      run: ./scripts/hooks/postprovision.sh
+  postdeploy:
+    posix:
+      shell: sh
+      run: ./scripts/hooks/postdeploy.sh
+  predown:
+    posix:
+      shell: sh
+      run: ./scripts/hooks/predown.sh

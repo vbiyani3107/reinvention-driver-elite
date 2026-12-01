@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": { "value": "${AZURE_ENV_NAME}" },
+    "location": { "value": "${AZURE_LOCATION}" },
+    "foundryAccountName": { "value": "${FOUNDRY_ACCOUNT_NAME}" },
+    "foundryProjectEndpoint": { "value": "${FOUNDRY_PROJECT_ENDPOINT}" },
+    "azureOpenAiEndpoint": { "value": "${AZURE_OPENAI_ENDPOINT}" },
+    "llmDeployment": { "value": "${LLM_DEPLOYMENT}" },
+    "agentBackends": { "value": "${AGENT_BACKENDS=}" }
+  }
+}
