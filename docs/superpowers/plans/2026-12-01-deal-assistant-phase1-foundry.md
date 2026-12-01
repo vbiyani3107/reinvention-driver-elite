@@ -322,8 +322,7 @@ class Settings:
     agents_enabled: bool = True
     llm_provider: str = "none"  # none | azure_openai
     llm_deployment: str = ""
-    azure_openai_endpoint: Optional[str] = None
-    azure_openai_api_version: str = "2024-10-21"
+    azure_openai_endpoint: Optional[str] = None  # the v1 address, ending in /openai/v1
     azure_client_id: Optional[str] = None  # the app's user-assigned managed identity in Azure
     foundry_project_endpoint: Optional[str] = None
     foundry_timeout_s: float = 20.0
@@ -338,7 +337,6 @@ def load_settings() -> Settings:
     s.db_path = os.getenv("RDE_DB_PATH", s.db_path)
     s.agents_enabled = os.getenv("AGENTS_ENABLED", "true").lower() != "false"
     s.azure_openai_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT") or None
-    s.azure_openai_api_version = os.getenv("AZURE_OPENAI_API_VERSION") or s.azure_openai_api_version
     s.llm_deployment = os.getenv("LLM_DEPLOYMENT", "")
     default_provider = "azure_openai" if s.azure_openai_endpoint and s.llm_deployment else "none"
     s.llm_provider = os.getenv("LLM_PROVIDER") or default_provider
@@ -1987,7 +1985,7 @@ The rules decide and the agents explain (spec 4.2). `invoke()` always answers fr
 - Consumes: Tasks 2–6; `AGENT_NAMES` (Task 1).
 - Produces:
   - **Explainer:** `render(kind: "issue"|"route"|"rejection", data: dict) -> str` and `POLISH_SYSTEM: str`.
-  - **LLM:** `LLMClient(provider, deployment, endpoint=None, api_version="2024-10-21", credential=None)` with `.available`, `.mode` (`"llm"`/`"basic"`) and `.complete(system, prompt, max_tokens=500) -> Optional[str]`. It never raises. It calls the Azure OpenAI deployment with the managed identity.
+  - **LLM:** `LLMClient(provider, deployment, endpoint=None, credential=None)` with `.available` (a client is configured), `.mode` (`"llm"`/`"basic"`; `"basic"` after any failed call), `.probe(ttl_s=300) -> str` (one tiny real call at most every `ttl_s` seconds, then returns `.mode`) and `.complete(system, prompt, max_tokens=500) -> Optional[str]`. It never raises. It calls the model deployment through the OpenAI v1 API (`OpenAI(base_url=AZURE_OPENAI_ENDPOINT)`, the address ending in `/openai/v1`, no API version) with the managed identity's token.
   - **Audit:** `Audit(conn)` with `.record(actor, workflow, step, quote_id=None, on_behalf_of=None, channel="system", input=None, output=None, rule_set_version=None, confidence=None, confirmed_by=None, reason=None, gateway=None) -> int` and `.entries(quote_id=None, user_id=None) -> list[dict]` (input/output parsed from JSON, newest last).
   - **Foundry client:** `FoundryAgents(endpoint, credential).run(agent_name, text, timeout_s) -> str` and `parse_json(text) -> dict` (raises `ValueError`).
   - **Gateway:** `AgentGateway` with `invoke(agent, payload) -> dict`, `explain(agent, payload) -> Optional[dict]`, `explain_many([(agent, payload)]) -> list[Optional[dict]]`; `AgentUnavailable`; `AGENTS`.
@@ -2043,6 +2041,7 @@ def gateway(store, directory, settings, llm, audit) -> FoundryGateway:
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -2145,8 +2144,56 @@ def test_explainer_templates_keep_numbers():
 
 
 def test_llm_client_without_azure_is_basic(llm):
-    assert llm.mode == "basic" and llm.complete("s", "p") is None
+    assert llm.mode == "basic" and llm.probe() == "basic" and llm.complete("s", "p") is None
     assert LLMClient("azure_openai", "chat", None).mode == "basic"  # no endpoint, no credential
+
+
+class FakeCredential:
+    def get_token(self, *scopes, **kw):
+        return SimpleNamespace(token="t", expires_on=9_999_999_999)
+
+
+class FakeCompletions:
+    """Stands in for the model deployment: answers "OK", or fails like a wrong address or deployment name."""
+
+    def __init__(self, fail: bool):
+        self.fail, self.calls = fail, 0
+
+    def create(self, **kw):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("Error code: 404 - Resource not found")
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="OK"))])
+
+
+def fake_llm(fail: bool):
+    llm, completions = LLMClient("none", "chat"), FakeCompletions(fail)
+    llm._client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    return llm, completions
+
+
+def test_llm_client_uses_the_v1_endpoint_as_given():
+    endpoint = "https://example.openai.azure.com/openai/v1"
+    llm = LLMClient("azure_openai", "chat", endpoint, FakeCredential())
+    assert llm.available and str(llm._client.base_url).rstrip("/") == endpoint
+
+
+def test_probe_reports_basic_when_the_model_does_not_answer():
+    llm, calls = fake_llm(fail=True)
+    assert llm.available and llm.probe() == "basic" and calls.calls == 1
+
+
+def test_probe_reports_llm_and_is_cached():
+    llm, calls = fake_llm(fail=False)
+    assert llm.probe() == "llm" and llm.probe() == "llm" and calls.calls == 1
+    assert llm.probe(ttl_s=0) == "llm" and calls.calls == 2
+
+
+def test_a_failed_call_switches_to_basic_and_a_good_one_switches_back():
+    llm, calls = fake_llm(fail=True)
+    assert llm.complete("s", "p") is None and llm.mode == "basic"
+    calls.fail = False
+    assert llm.complete("s", "p") == "OK" and llm.mode == "llm"
 
 
 def test_audit_round_trip(audit):
@@ -2238,23 +2285,28 @@ def render(kind: str, data: dict) -> str:
 """Model calls for the intent router, W6 answers and polishing. Any failure returns None, so callers fall back to basic mode."""
 from __future__ import annotations
 
+import time
 from typing import Optional
+
+PROBE_TTL_S = 300.0
 
 
 class LLMClient:
-    def __init__(self, provider: str, deployment: str, endpoint: Optional[str] = None,
-                 api_version: str = "2024-10-21", credential=None):
+    def __init__(self, provider: str, deployment: str, endpoint: Optional[str] = None, credential=None):
         self.provider = provider
         self.deployment = deployment
         self._client = None
+        self._last_ok: Optional[bool] = None
+        self._probed_at: Optional[float] = None
         if provider == "azure_openai" and endpoint and deployment and credential is not None:
             try:
                 from azure.identity import get_bearer_token_provider
-                from openai import AzureOpenAI
+                from openai import OpenAI
 
-                self._client = AzureOpenAI(
-                    azure_endpoint=endpoint, api_version=api_version,
-                    azure_ad_token_provider=get_bearer_token_provider(credential, "https://cognitiveservices.azure.com/.default"),
+                # endpoint must be the v1 address ending in /openai/v1 (AZURE_OPENAI_ENDPOINT as Foundry shows it).
+                self._client = OpenAI(
+                    base_url=endpoint,
+                    api_key=get_bearer_token_provider(credential, "https://cognitiveservices.azure.com/.default"),
                 )
             except Exception:  # missing package or bad settings: basic mode
                 self._client = None
@@ -2265,7 +2317,15 @@ class LLMClient:
 
     @property
     def mode(self) -> str:
-        return "llm" if self.available else "basic"
+        return "llm" if self.available and self._last_ok is not False else "basic"
+
+    def probe(self, ttl_s: float = PROBE_TTL_S) -> str:
+        """One tiny real call at most every ttl_s seconds, so health says whether the model answers, not just whether it is configured."""
+        now = time.monotonic()
+        if self.available and (self._probed_at is None or now - self._probed_at > ttl_s):
+            self._probed_at = now
+            self.complete("Reply with OK.", "ping", max_tokens=16)
+        return self.mode
 
     def complete(self, system: str, prompt: str, max_tokens: int = 500) -> Optional[str]:
         if not self.available:
@@ -2275,10 +2335,12 @@ class LLMClient:
                 model=self.deployment, max_completion_tokens=max_tokens, timeout=20,
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             )
-            text = (r.choices[0].message.content or "").strip()
-            return text or None
         except Exception:
+            self._last_ok = False
             return None
+        self._last_ok = True
+        text = (r.choices[0].message.content or "").strip()
+        return text or None
 ```
 
 **`prototype/backend/app/audit.py`**
@@ -3446,7 +3508,7 @@ git commit -m "feat(prototype): chat wired to the conversation layer, read-only 
   - **Routes.** Reads: `GET /api/health`, `GET /api/users`, `GET /api/views/{deals|tasks|processes}?user=`, `GET /api/quotes/{id}?user=`.
   - **Routes.** Workflows: `POST /api/workflows/precheck|propose_fix|confirm|submit|explain_rejection|reroute`, plus `POST /api/workflows/offer` (multipart `user`, `file`).
   - **Routes.** Chat and the rest: `POST /api/chat`, `GET /api/chat/messages?user=&after=`, `POST /api/demo/ooo`, `POST /api/admin/reset-demo` (reload the CSVs), `GET /api/audit?user=&quote_id=`.
-  - **Health:** `GET /api/health` returns `{llm_mode, agents_enabled, rule_set_version, foundry}`.
+  - **Health:** `GET /api/health` returns `{llm_mode, agents_enabled, rule_set_version, foundry}`. `llm_mode` comes from `llm.probe()`, so it is `"llm"` only when the model actually answered (checked at most every 5 minutes).
   - **Web page:** every other path serves the built front end from `settings.frontend_dist` when that folder exists. No CORS: the page and the API share one origin.
   - **Errors:** WorkflowError → 400, GuardrailError → 403, KeyError → 404. When agents are switched off, workflow and chat routes return 503.
 
@@ -3662,8 +3724,7 @@ def build_services(settings: Settings) -> Services:
     store, audit, bus = DealStore(conn), Audit(conn), EventBus(conn)
     directory = Directory(conn, settings.seed_dir / "approvers.json")
     credential = _credential(settings)
-    llm = LLMClient(settings.llm_provider, settings.llm_deployment, settings.azure_openai_endpoint,
-                    settings.azure_openai_api_version, credential)
+    llm = LLMClient(settings.llm_provider, settings.llm_deployment, settings.azure_openai_endpoint, credential)
     gateway = FoundryGateway(FallbackGateway(store, directory, settings, llm), _foundry_client(settings, credential),
                              AGENT_NAMES, settings.agent_backends, audit, settings.foundry_timeout_s)
     engine = WorkflowEngine(store, gateway, audit, bus, directory, settings)
@@ -3729,8 +3790,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             raise HTTPException(404, f"Not found: {e}")
 
     @app.get("/api/health")
-    async def health():
-        return {"llm_mode": s.llm.mode, "agents_enabled": s.settings.agents_enabled,
+    def health():  # sync on purpose: the probe is a blocking model call, so FastAPI runs it in a worker thread
+        return {"llm_mode": s.llm.probe(), "agents_enabled": s.settings.agents_enabled,
                 "rule_set_version": RULESET["version"], "foundry": s.gateway.live}
 
     @app.get("/api/users")
@@ -5277,7 +5338,6 @@ MAP = {
     "AZURE_AI_PROJECT_ENDPOINT": "FOUNDRY_PROJECT_ENDPOINT",
     "AZURE_OPENAI_ENDPOINT": "AZURE_OPENAI_ENDPOINT",
     "AZURE_OPENAI_DEPLOYMENT": "LLM_DEPLOYMENT",
-    "AZURE_OPENAI_API_VERSION": "AZURE_OPENAI_API_VERSION",
 }
 SECRET_WORDS = ("KEY", "SECRET", "PASSWORD", "TOKEN")
 
@@ -5350,8 +5410,7 @@ from typing import List, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 NEEDED_ENV = ("AZURE_SUBSCRIPTION_ID", "AZURE_LOCATION", "AZURE_TENANT_ID", "FOUNDRY_RESOURCE_GROUP",
-              "FOUNDRY_ACCOUNT_NAME", "FOUNDRY_PROJECT_ENDPOINT", "AZURE_OPENAI_ENDPOINT",
-              "AZURE_OPENAI_API_VERSION", "LLM_DEPLOYMENT")
+              "FOUNDRY_ACCOUNT_NAME", "FOUNDRY_PROJECT_ENDPOINT", "AZURE_OPENAI_ENDPOINT", "LLM_DEPLOYMENT")
 PROVIDERS = ("Microsoft.App", "Microsoft.ContainerRegistry", "Microsoft.OperationalInsights", "Microsoft.ManagedIdentity")
 AZURE_AI_USER_ROLE = "53ca6127-db72-4b80-b1b0-d745d6d5456d"  # must match infra/foundry-roles.bicep
 
@@ -5431,7 +5490,8 @@ def problems(health: dict, card: dict) -> List[str]:
     if not health.get("foundry"):
         out.append("The app is not using the Foundry agents. Check FOUNDRY_PROJECT_ENDPOINT and AGENT_BACKENDS on the Container App.")
     if health.get("llm_mode") != "llm":
-        out.append("No model is configured, so chat runs in basic mode. Check AZURE_OPENAI_ENDPOINT and LLM_DEPLOYMENT.")
+        out.append("The model did not answer, so chat runs in basic mode. Check AZURE_OPENAI_ENDPOINT (the v1 address, "
+                   "ending in /openai/v1), LLM_DEPLOYMENT and the app's Cognitive Services OpenAI User role.")
     keys = {i["key"] for i in card.get("issues", [])}
     if keys != HERO_KEYS:
         out.append(f"Pre-check on {HERO} found {sorted(keys)}; expected {sorted(HERO_KEYS)}.")
@@ -5526,7 +5586,6 @@ param foundryAccountName string
 
 param foundryProjectEndpoint string
 param azureOpenAiEndpoint string
-param azureOpenAiApiVersion string
 param llmDeployment string
 
 @description('Optional, for example deal_checker=fallback')
@@ -5550,7 +5609,6 @@ module app 'app.bicep' = {
     token: token
     foundryProjectEndpoint: foundryProjectEndpoint
     azureOpenAiEndpoint: azureOpenAiEndpoint
-    azureOpenAiApiVersion: azureOpenAiApiVersion
     llmDeployment: llmDeployment
     agentBackends: agentBackends
   }
@@ -5577,7 +5635,6 @@ param tags object
 param token string
 param foundryProjectEndpoint string
 param azureOpenAiEndpoint string
-param azureOpenAiApiVersion string
 param llmDeployment string
 param agentBackends string
 
@@ -5657,7 +5714,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'FOUNDRY_PROJECT_ENDPOINT', value: foundryProjectEndpoint }
             { name: 'AZURE_OPENAI_ENDPOINT', value: azureOpenAiEndpoint }
-            { name: 'AZURE_OPENAI_API_VERSION', value: azureOpenAiApiVersion }
             { name: 'LLM_DEPLOYMENT', value: llmDeployment }
             { name: 'AGENT_BACKENDS', value: agentBackends }
             { name: 'AGENTS_ENABLED', value: 'true' }
@@ -5722,7 +5778,6 @@ resource openAiUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     "foundryAccountName": { "value": "${FOUNDRY_ACCOUNT_NAME}" },
     "foundryProjectEndpoint": { "value": "${FOUNDRY_PROJECT_ENDPOINT}" },
     "azureOpenAiEndpoint": { "value": "${AZURE_OPENAI_ENDPOINT}" },
-    "azureOpenAiApiVersion": { "value": "${AZURE_OPENAI_API_VERSION}" },
     "llmDeployment": { "value": "${LLM_DEPLOYMENT}" },
     "agentBackends": { "value": "${AGENT_BACKENDS=}" }
   }
