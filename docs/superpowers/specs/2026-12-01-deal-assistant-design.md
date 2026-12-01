@@ -23,7 +23,7 @@
 
 | Phase | What | Personas |
 |---|---|---|
-| **Phase 1 (this build)** | Lars's workspace: My tasks, My deals, My processes, Submit a deal; Deal Assistant chat; workflows W1–W6; routing outcome shown to Lars; nudges; audit log. **Deployed to one Azure Container App, with Capture, Configuration, Deal checker and Routing as Foundry agents.** | Lars (AE) |
+| **Phase 1 (this build)** | Lars's workspace: My tasks, My deals, My processes, Submit a deal (Excel offer or meeting summary); Deal Assistant chat; workflows W1–W6; routing outcome shown to Lars; nudges; audit log. **Deployed to one Azure Container App, with Capture, Configuration, Deal checker and Routing as Foundry agents.** | Lars (AE); QE tester (read-only, see the [meeting summary addendum](2026-12-01-meeting-summary-capture-design.md) section 8) |
 | Phase 1b | Entra sign-in; the rules as a Foundry tool; publish the orchestrator to Teams and Microsoft 365 Copilot; Agent Framework hosted agent | Lars |
 | Phase 2 | Mia's decision queue and decision pack, approve/reject with mandatory reason, auto-approval audit feed, "only what changed" on resubmission | Mia (GCF / approver) |
 | Phase 3 | Priya's rules and thresholds screen (versioned); Sasha's pipeline dashboard and weekly report on request | Priya, Sasha |
@@ -33,7 +33,7 @@ Out of scope for every phase: real D365/M365/ServiceNow connections, and the ML 
 
 ## 3. Design principles
 
-1. **Rules decide, AI explains.** Policy checks are plain, testable code. The LLM interprets intent, explains and summarises. It never decides an outcome.
+1. **Rules decide, AI explains.** Policy checks are plain, testable code. The LLM interprets intent, explains and summarises. It never decides an outcome. One documented exception: the Capture agent may point to what a meeting summary says (section 4.2), and code checks every value before the seller confirms it.
 2. **Agent proposes, a person confirms.** No change to a quote without a click from its owner.
 3. **One engine, two front doors.** GUI buttons and chat messages call the same workflows and leave the same audit entries.
 4. **Warn, don't block.** Lars can submit with an open red item if he gives a reason; the override is logged and shown to the approver (brief C7).
@@ -71,7 +71,7 @@ One container in Azure runs the whole app. Four Foundry agents write the plain-l
 | **API** | `/api/*` routes for views, workflows, chat, audit, demo controls | Container App |
 | **Intent router** | Chat text → workflow, using the model deployment; keyword fallback | Container App |
 | **Workflow engine** | W1–W6: fixed steps, confirm gates, re-check only what changed | Container App |
-| **Rules and fix builders** | Rule set v1 (5.3), fix buckets, routing decision (5.4), offer → draft quote | Container App (deterministic code) |
+| **Rules and fix builders** | Rule set v1 (5.3), fix buckets, routing decision (5.4), offer → draft quote, meeting-summary checks (cited lines, catalogue and account matching, dates) | Container App (deterministic code) |
 | **Foundry agents** | Capture, Configuration, Deal checker, Routing. Each gets the rules' result for its part and returns plain-language text | Foundry project |
 | **Fallback text** | Explainer templates used whenever an agent can't answer | Container App |
 | **Mocks** | M365 directory and out-of-office, mailbox, CPQ auto-attach | Container App |
@@ -89,8 +89,16 @@ One container in Azure runs the whole app. Four Foundry agents write the plain-l
 | Deal checker (`nexlara-deal-checker`) | Same, for R1, R5, R8–R11 | Same |
 | Routing (`nexlara-routing`) | `{"task": "explain_route", "quote_id", "route"}` | `{"text"}` |
 | Capture (`nexlara-capture`) | `{"task": "explain_draft", "quote_id", "lines"}` | `{"text"}` |
+| Capture (`nexlara-capture`) | `{"task": "extract_offer", "meeting_date", "lines": [{"n", "text"}], "products"}` (meeting summary, numbered lines) | `{"account", "products", "term_years", "contract_start"}`, each value with the line number it came from |
 
 - **The app checks every reply.** It must be valid JSON and explain only issue keys it was sent. Otherwise the app uses the template text for that call, logs `gateway/fallback` in the audit log, and the card's `gateway` field says `fallback`.
+- **Documented exception: `extract_offer`.** This is the one task where an agent's output becomes a proposed value, not just wording. The model may only point to what the summary says. Code then checks every field ([addendum](2026-12-01-meeting-summary-capture-design.md) section 4):
+  - Each value must cite a line number, and that line must contain the value. Otherwise the field is left blank and flagged.
+  - A product counts only if code's catalogue matcher resolves it to a single SKU. If several SKUs match, the seller picks.
+  - Dates are parsed by code from the words the summary uses.
+  - The account is matched by code against D365 opportunities. The model never sees the opportunity list.
+  - A bad reply falls back to a deterministic extractor (`gateway: fallback`).
+  - Nothing is saved until the seller confirms every field in a confirm card.
 - **Agents are defined in the repo:** `prototype/foundry/agents/<code key>.json` (Foundry name, model setting, task) and `prototype/foundry/instructions/<code key>.md`. `scripts/deploy_agents.py` creates a new version of each agent through the Azure AI Projects SDK. Nobody edits agents by hand in the Foundry portal.
 - **The app calls agents by name** with its managed identity (Azure AI Projects SDK, Responses API). Configuration and Deal checker are called in parallel; the call times out after 20 s.
 - **`AGENT_BACKENDS`** can pin one agent to `fallback`, for example `deal_checker=fallback`, while its instructions are fixed.
@@ -132,7 +140,7 @@ Phase 1 uses **one resource group**, the existing Foundry RG (`AZURE_RESOURCE_GR
 - **My tasks.** What needs Lars now: fixes waiting for his confirm, sign-offs to chase (MCCA, Legal), nudges. Each task links to its deal and opens the matching chat card.
 - **My deals.** Every quote with its readiness status: **Ready** (green), **Fix needed** (amber/red), **Needs approval** (it will go to a person). Columns: account, version, licence model, ACV, open issues, status.
 - **My processes.** Every submitted quote: current step, with whom, for how long, expected wait, and the history of events.
-- **Submit a deal.** Upload an Excel offer for an opportunity (W3), or pick an existing quote, then pre-check and submit (W4).
+- **Submit a deal.** Two tabs: **Excel offer** (upload an Excel offer for an opportunity, W3) and **Meeting summary** (paste or upload a Copilot meeting recap or the seller's own notes, then confirm the extracted details, W3; [addendum](2026-12-01-meeting-summary-capture-design.md)). Or pick an existing quote, then pre-check and submit (W4).
 - **Deal detail.** Header, BOM lines, the issue list with the fix bucket for each, and the audit trail for this quote.
 
 ### 5.2 Workflows
@@ -141,7 +149,7 @@ Phase 1 uses **one resource group**, the existing Foundry RG (`AZURE_RESOURCE_GR
 |---|---|---|---|
 | **W1** | Pre-check quote | Opening a deal; "will this pass?" | Load quote → Configuration (R3, R4, R6, R7) and Deal checker (R1, R5, R10, R11, R8/R9 flagged) each call the rules tool and return issues and fixes → orchestrator merges them → Explainer skill writes plain text → readiness status and issue card |
 | **W2** | Apply fix | Fix button; "fix the phasing" | Confirm card showing the exact change and its € effect → **owner confirms** → write → audit → re-run only the affected rules → updated status |
-| **W3** | Offer → Quote | Excel upload; "turn my offer into a quote" | Parse the sheet → Capture matches SKUs to the catalogue and prices against LEP → mock CPQ adds auto-attach units → create draft quote → run W1 |
+| **W3** | Offer → Quote | Excel upload; "turn my offer into a quote"; meeting summary or notes (pasted in chat or uploaded as .txt, .md or .docx) | **Excel:** parse the sheet → Capture matches SKUs to the catalogue and prices against LEP → mock CPQ adds auto-attach units → create draft quote → run W1. **Meeting summary** ([addendum](2026-12-01-meeting-summary-capture-design.md)): store the meeting record (`summary_received`) → Capture `extract_offer` points to account, products, quantities, prices, term and start date, each with its source line, and code checks every one → code matches the account to opportunities (all owners shown) → confirm card with blanks flagged (`extraction_proposed`, `awaiting_confirm`) → **owner confirms** on their own opportunity, or a draft new one → one atomic save of opportunity, quote and lines (`draft_created`, or `save_failed` with the proposal kept for retry) → run W1 |
 | **W4** | Submit and route | Submit button; "submit it" | Run W1 → if red items are open, ask for an override reason (logged) → Routing: auto-approve or queue for the right tier → mock M365 notification to the approver → status card with the expected wait |
 | **W5** | Explain rejection | "Why was v1 rejected?" | Read reason code, approver comments and flags → plain answer plus which check would have caught it |
 | **W6** | Ask (read-only) | Any other question | Model with read-only query tools (my deals, stuck deals, status, catalogue lookups). No write tools. |
@@ -182,6 +190,7 @@ Before each rehearsal, reset the demo data (section 11.4).
 4. "Submit it." All checks are green, but the deal is **not** auto-approved: `NX-ERP-CX-TNT` is outside the pre-approved catalogue. The assistant says so in plain words and routes the quote to the First Approver with the expected wait. This shows the routing logic honestly.
 5. Upload the sample Excel offer for Chicago Manufacturing. A draft quote is built and pre-checked. The pre-check finds the line below LEP, Lars accepts the fix, and the quote routes to a human tier because it's above the threshold.
 5b. Upload the small upsell offer for Munich Tech GmbH (all catalogue SKUs, inside their bands, under €250k). It is pre-checked green and **auto-approved**, with the reason logged.
+5c. Under Submit a deal → Meeting summary, upload the Copilot recap `prototype/sample-data/meetings/hero-nashville-healthcare-recap.docx`. The confirm card shows the meeting, Lars and Nashville Healthcare (`OPP-2025-00055`, his). It also shows 200 HCM Employee Central users at 10% discount, 3 years, starting 1 March 2027, each with the summary line it came from. Lars confirms. The draft is pre-checked: the AI unit that mock CPQ attached has no SSP and no rationale. Lars removes it, and the quote is auto-approved (€15,300 ACV). The audit log shows which summary line each field came from.
 6. Simulate "approver out of office" from the demo controls. The assistant nudges and proposes the Super Approver.
 7. Open the audit log: every step, both from chat and from clicks, with actor, time, rule version, reason and which gateway answered (Foundry or fallback). Open the Foundry portal to show the four agents and their runs.
 
@@ -194,7 +203,7 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 - The eight CSVs in `data/appendix-sample-data/` and the seeds in `prototype/sample-data/` are built into the container image. On every start the app loads them into SQLite in memory. **Historical rows are never changed**; they are the evidence.
 - **Reset demo** (a button in Demo controls, and `POST /api/admin/reset-demo`) reloads everything from the CSVs. Restarting the container does the same.
 - Live edits create a new working version of the quote (v5 for Van der Berg), the way CPQ versions quotes.
-- App tables: `audit_log`, `workflow_runs`, `tasks`, `chat_messages`, `ooo`. They live until the next reset or restart, which is fine for a demo.
+- App tables: `audit_log`, `workflow_runs`, `tasks`, `chat_messages`, `ooo`, `conversation_state`, `meeting_summaries` (the meeting summaries and notes sellers paste or upload; [addendum](2026-12-01-meeting-summary-capture-design.md) section 6). They live until the next reset or restart, which is fine for a demo.
 - Mock data the CSVs don't hold: approver names and out-of-office calendar, mock mailbox. All seed files are clearly marked synthetic.
 - Known messy data is shown, not cleaned. For example, `Q-2025-00033` has an open SSP blocker flag on a line whose `ssp_documented` is TRUE; the pre-check reports the open blocker as it stands.
 - **No totals rule (no R2).** Header ACV never reconciles with the sum of BOM lines anywhere in the synthetic data, so a totals check would flag every quote. We list it as a data recommendation instead.
@@ -207,6 +216,13 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 - Ownership: an AE can act only on quotes on their own opportunities.
 - Routing cannot auto-approve outside the rules in 5.4. An attempt is blocked and logged.
 - Every result records the rule-set version and which gateway wrote the text (`foundry` or `fallback`).
+- **Meeting summary capture** ([addendum](2026-12-01-meeting-summary-capture-design.md)):
+  - Nothing is written to D365 (opportunity, quote, lines) until the seller confirms the card.
+  - Account search reads all opportunities and shows their owners, but a draft is created only on the seller's own opportunity, or on a new one owned by them.
+  - Every proposed value cites a summary line that contains it, or it is left blank and flagged. Code never guesses.
+  - The opportunity, quote and lines are saved in one transaction. A failed save leaves nothing behind and keeps the proposal for retry.
+  - A pasted summary never reaches the intent router, so text inside it can't start a workflow.
+- **QE tester sign-in** (`QE-01`, read-only): can open, pre-check and explain any quote. Every write path refuses it in code (fix, confirm, submit, reroute, Excel upload, meeting capture), and the refusal is audited. It gets no nudges or tasks. Like the rest of the role picker, this is not a security boundary (open question 6).
 
 **Failures:**
 
@@ -215,7 +231,7 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 | A Foundry agent errors, times out (20 s) or returns a reply that fails the check | Template text for that call; `gateway/fallback` in the audit log |
 | Model deployment unavailable | Keyword/button router and template text, with a "basic mode" badge. The full demo path still works. |
 | Intent unclear | One clarifying question with buttons. Never guess at a write. |
-| Write fails | Clear message, failure audited |
+| Write fails | Clear message, failure audited. For a meeting-summary draft: rolled back as a whole, proposal kept for retry (Demo controls can simulate this) |
 | Kill switch `AGENTS_ENABLED=false` (Container App setting) | Workspace becomes a read-only viewer: the manual-process fallback |
 
 **Audit entry:** `id, timestamp, actor (person or agent), on_behalf_of, channel, gateway, workflow, step, quote_id, input, output, rule_set_version, confidence, confirmed_by, reason`.
@@ -230,6 +246,7 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 - **Gateway:** an agent's text is used when its reply passes the check; a timeout, bad JSON or an unknown issue key falls back and is audited; views never call agents.
 - **Parity:** the same action from a button and from chat produces identical audit entries, apart from the channel field.
 - **Demo path (5.5)** runs end to end over HTTP with no Foundry and no model.
+- **Meeting summary capture and the QE sign-in:** one automated test per QE scenario 1–13, plus the read-only checks for QE-01 ([addendum](2026-12-01-meeting-summary-capture-design.md) section 10).
 - **Front end:** component tests (Vitest) and a production build.
 
 **After deploy** (`azd` post-deploy hook, `scripts/smoke_test.py`, against the deployed URL):
@@ -368,3 +385,5 @@ curl -X POST "$(azd env get-value APP_URL)/api/admin/reset-demo"
 5. **Claude deployment.** Every agent uses `LLM_DEPLOYMENT`. Whether any agent should use the Claude deployment in `.env` depends on which models our Foundry project supports for agents; check before changing an agent's definition.
 6. **Sign-in.** Phase 1 has a public URL with synthetic data. Confirm that is acceptable for the pitch, or add Entra sign-in to the Container App (a small change, but it needs an app registration in the tenant).
 7. **App resource group.** Resolved 1 Dec 2026: the deployer can't create a resource group, so the app is deployed into the existing Foundry RG and a `predown` hook blocks `azd down` (section 4.4).
+8. **DoA threshold for QE test 25.** The QE scenarios assume a €1M ACV DoA threshold "until confirmed". The code already uses `mu_cfo_acv_eur` = €1M to add the MU CFO to the chain (open question 2). Both numbers are still unconfirmed. `Q-2025-00061` (€2.98M) also crosses the assumed €2M Board threshold. Its header says USD, but the app treats every amount as EUR.
+9. **Meeting summary capture decisions still open:** see [addendum](2026-12-01-meeting-summary-capture-design.md) section 12 (generic product words such as "HCM users", drafts on Closed opportunities, and QE tests that need a write on another seller's quote).
