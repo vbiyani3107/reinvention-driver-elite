@@ -7,7 +7,7 @@
 | Name | Capture agent (renamed from "Quote Prep" in the design spec and Phase 1 plan) |
 | Code key | `capture` (the Phase 1 plan still uses `quote_prep`; see Open questions) |
 | Foundry agent name | `nexlara-capture` |
-| Phase | Phase 1 ✓ (Excel offer → draft quote) |
+| Phase | Phase 1 ✓ (Excel offer → draft quote). Phase 1 addendum: meeting summary or seller's notes → confirmed draft quote ([design](../superpowers/specs/2026-12-01-meeting-summary-capture-design.md)) |
 | Job | Turn what the seller already has (today: the Excel offer sent to the customer) into a draft CPQ quote header and BOM lines, so nobody re-types prices into CPQ. |
 
 **Not responsible for:**
@@ -42,7 +42,7 @@ Capture is not the only lever for admin time. Decoding flags, tickets and chasin
 
 | Persona | How they reach Capture |
 |---|---|
-| Lars (AE, `AE-009`) | **GUI:** Submit a deal → upload an Excel offer for an opportunity. **Chat:** "turn my offer into a quote" with the file attached. |
+| Lars (AE, `AE-009`) | **GUI:** Submit a deal → upload an Excel offer for an opportunity, or (addendum) Submit a deal → Meeting summary. **Chat:** "turn my offer into a quote" with the file attached, or (addendum) paste a meeting summary or notes. |
 | Mia, Priya, Sasha | Do not call Capture. They see its drafts only through later workflows and the audit log. |
 
 - **Workflow:** W3 Offer → Quote only. Capture is step 1 to 5 of W3; the orchestrator then runs W1 (Configuration checks, then Deal checker readiness) on the new draft.
@@ -189,7 +189,7 @@ Capture-specific:
 
 | Phase | Capture does |
 |---|---|
-| Phase 1 | Excel offer → draft CPQ quote header and lines; mock CPQ auto-attach; hands over to W1 |
+| Phase 1 | Excel offer → draft CPQ quote header and lines; mock CPQ auto-attach; hands over to W1. Addendum: task `extract_offer` points to the account, products, quantities, prices, term and start date in a meeting summary, each with its source line. Code checks every value, matches the account, and creates a draft (and, for an unknown account, a draft new opportunity) only after the owner confirms. |
 | Next 90 days | Create the opportunity from an email or Teams conversation (proposed fields, seller confirms). Pricing indication before the offer is sent: catalogue prices with the LEP floor per line, so the offer and the quote start from the same numbers. Messy-SKU matching with the LLM. Real D365 CRM and CPQ writes through the orchestrator. |
 | After day 180 | Excel retired as the place prices are calculated (playbook C2): the offer is generated from the CPQ quote, not the other way round. Capture also takes offer revisions as changes to an existing quote, so only what changed is re-checked (P9). |
 
