@@ -141,7 +141,7 @@ In Phase 1 these map to the plan's engine methods: `run(W1)` = `precheck`, `run(
 
 ## 6. Behaviour
 
-**Intent router.** The LLM returns JSON `{workflow, quote_ref, version, fix_kinds, override_reason}`; the orchestrator validates it against the allowed lists and drops anything unknown. Malformed or missing → `keyword_route`. No quote in text or context → `choose_deal` card. Unclear → one clarifying question with buttons. The router never starts a write on a guess: a write always ends at a confirm gate.
+**Intent router.** Designed in `docs/superpowers/specs/2026-12-01-conversation-layer-design.md` and built as `prototype/backend/app/orchestrator/conversation/`: a plain-code pre-pass (confirm and cancel words, which quote), a model understander checked against the intent catalogue (`intents.toml`) with a keyword fallback, plain-code policy (approve always refused, persona, phase, ownership, a write asked as a question is clarified), and a queue for messages with several actions. A write always ends at a confirm gate; a typed "yes" confirms only the single pending card.
 
 **W1 sequence (new agent names):**
 
@@ -196,7 +196,7 @@ All are code in the orchestrator, so they hold whichever gateway runs an agent:
 |---|---|
 | Foundry agent unreachable (`AgentUnavailable`) | `RoutedGateway` falls back to the local stand-in, audits `gateway/fallback_to_local` |
 | No LLM key, timeout or bad JSON | Basic mode: keyword router and template text, "basic mode" badge; full demo path still works |
-| Intent unclear / no quote | One clarifying question or `choose_deal` card |
+| Intent unclear / no quote | One clarifying question or `choose_deal` card; after two unclear replies, name the contact (conversation spec 6.4) |
 | Write fails | Roll back, plain message, audit the failure |
 | Token expired or reused | "This confirmation has expired. Ask me again." |
 | Kill switch | 503 on workflows and chat; read-only views |
@@ -215,7 +215,7 @@ Local stand-in: the orchestrator itself is local in Phase 1 (`prototype/backend/
 | Override | submit `Q-2025-00033` unfixed | `override_needed` with 3 red items; with a reason → routed, reason in events |
 | Auto-approve both sides of €250k | Munich Tech upsell (synthetic) vs Chicago `OPP-2025-00036` | Munich auto-approved; Chicago to a human tier |
 | W5 | `Q-2025-00028` | Answer names `PHASING_NONCOMPLIANT` and R3 |
-| Router | text set from plan Task 9 tests | LLM output validated; bad JSON → keywords |
+| Router | `prototype/backend/tests/conversation/utterances.toml` | Keyword mode ≥ 90% correct; no write from a question, refusal or file content (100%) |
 | Kill switch, parity, no LLM | all routes | 503; button and chat audit rows equal apart from `channel`; demo path passes in basic mode |
 
 Foundry evaluation set: the router test texts plus the 5.5 demo-path messages, scored for correct workflow and slots.
@@ -230,6 +230,6 @@ Foundry evaluation set: the router test texts plus the 5.5 demo-path messages, s
 
 1. Who agrees the €250k auto-approval limit (Priya) and the Board early-warning threshold (plan assumes €2M; not in the brief)?
 2. Should an amber-only quote count as "Fix needed" or as ready to route? Plan Task 8 says Fix needed.
-3. Should `resume` also handle the W4 override reason, so W4 becomes a true paused run rather than a second submit call?
+3. ~~Should `resume` also handle the W4 override reason?~~ Closed: the engine's submit is unchanged; in chat the bot always asks before submitting, and in the GUI the Submit click is the confirmation (conversation spec section 3).
 4. When Configuration and Deal checker disagree on the same key (unlikely while rules are split), is "owner wins" enough?
 5. Token lifetime: single use today, no time limit. Do we need expiry for Teams cards?

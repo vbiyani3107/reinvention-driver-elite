@@ -92,7 +92,7 @@ It also supports brief constraint C5: a renewal is the natural moment to move a 
   },
   "rule_results": [{"rule": "R4 | R7", "bom_id": "string", "status": "pass | fail | amber"}],
   "explanation": "string",                // from the Explainer skill
-  "handoff": {"to": "orchestrator", "next": "W1 pre-check", "needs_confirm": true},
+  "handoff": {"status": "needs_confirm", "next": "W1", "contact": "CRE", "reason": "string"},  // shared contract, conversation spec section 5
   "data_notes": ["string"]
 }
 ```
