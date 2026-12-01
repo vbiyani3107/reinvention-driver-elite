@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 CATALOGUE_PATH = Path(__file__).with_name("intents.toml")
-PERSONAS = {"ae", "approver", "cre", "leadership", "legal", "any"}
+PERSONAS = {"ae", "approver", "cre", "leadership", "legal", "qe", "any"}
 PHASE_TEXT = {"1": "now", "next90": "in the next 90 days", "after180": "after day 180"}
 SLOT_HELP = ('quote (a quote id such as "Q-2025-00033"), version (integer), '
              'fix_kinds (list from ["R3","R4","R5","R7","R10","R11","remove","all"]: R3 phasing or year 1, '

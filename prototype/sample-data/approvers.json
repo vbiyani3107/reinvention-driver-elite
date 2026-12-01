@@ -2,6 +2,7 @@
   "_note": "Synthetic. Stands in for the M365 directory and approver calendars. All names are fictional.",
   "users": [
     {"user_id": "AE-009", "name": "Lars Brandt", "role": "Account Executive", "phase": 1},
+    {"user_id": "QE-01", "name": "QE Tester", "role": "QE tester (read-only)", "phase": 1, "read_only": true},
     {"user_id": "GCF-DACH", "name": "Mia Hoffmann", "role": "GCF Manager", "phase": 2},
     {"user_id": "FIN-VP", "name": "Priya Nair", "role": "VP Commercial Finance", "phase": 3},
     {"user_id": "CRO", "name": "Sasha Lindqvist", "role": "Chief Revenue Officer", "phase": 3},

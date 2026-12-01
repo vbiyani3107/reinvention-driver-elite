@@ -13,7 +13,7 @@ from .audit import Audit
 from .config import AGENT_NAMES, Settings, load_settings
 from .gateway.fallback import FallbackGateway
 from .gateway.foundry import FoundryGateway
-from .guardrails import GuardrailError, assert_owner
+from .guardrails import GuardrailError, assert_can_read
 from .llm import LLMClient
 from .mocks.m365 import Directory
 from .orchestrator.ask import Asker
@@ -23,7 +23,7 @@ from .orchestrator.workflows import WorkflowEngine, WorkflowError
 from .rules.ruleset import RULESET
 from .store.db import connect, reset
 from .store.deal_store import DealStore
-from .views import deals_view, processes_view, tasks_view
+from .views import all_quotes_view, deals_view, processes_view, tasks_view
 
 
 @dataclass
@@ -147,9 +147,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     async def processes(user: str):
         return processes_view(s.store, s.directory, user)
 
+    @app.get("/api/views/all-quotes")
+    async def all_quotes(user: str):
+        return run(all_quotes_view, s.store, s.directory, user)
+
     @app.get("/api/quotes/{quote_id}")
     async def quote(quote_id: str, user: str):
-        run(assert_owner, s.store, user, quote_id)
+        run(assert_can_read, s.store, s.directory, user, quote_id)
         b = s.store.bundle(quote_id)
         return {"header": b["header"], "opp": b["opp"], "lines": s.store.lines(quote_id, include_removed=True),
                 "flags": b["flags"], "events": s.store.events(quote_id), "audit": s.audit.entries(quote_id=quote_id)}
@@ -195,7 +199,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/api/chat")
     async def chat(body: ChatBody):
         agents_on()
-        return s.chat.handle(body.user, body.text, body.quote_id)
+        return s.chat.handle(body.user, body.text, body.quote_id, persona=s.directory.persona(body.user))
 
     @app.get("/api/chat/messages")
     async def messages(user: str, after: int = 0):
