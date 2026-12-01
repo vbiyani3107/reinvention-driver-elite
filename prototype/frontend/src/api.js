@@ -32,8 +32,21 @@ export const api = {
     form.append("file", file);
     return call("/api/workflows/offer", { method: "POST", body: form });
   },
+  // Exactly one of text and file; without a source the server reads it from the summary's first lines.
+  capture: (user, { text, file, source } = {}) => {
+    const form = new FormData();
+    form.append("user", user);
+    if (source) form.append("source", source);
+    if (file) form.append("file", file);
+    else if (text != null) form.append("text", text);
+    return call("/api/workflows/capture", { method: "POST", body: form });
+  },
+  confirmCapture: (user, run_id, token, choices, channel) =>
+    post("/api/workflows/capture/confirm", { user, run_id, token, channel, ...choices }),
+  discardCapture: (user, run_id, token, channel) => post("/api/workflows/capture/discard", { user, run_id, token, channel }),
   chat: (user, text, quote_id) => post("/api/chat", { user, text, quote_id }),
   messages: (user, after) => call(`/api/chat/messages?${q({ user, after })}`),
   ooo: (person_id, on) => post("/api/demo/ooo", { person_id, on }),
+  failNextSave: (on) => post("/api/demo/fail-next-save", { on }),
   resetDemo: () => post("/api/admin/reset-demo", {}),
 };
