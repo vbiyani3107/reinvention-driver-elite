@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
-export default function AuditLog({ user, refresh }) {
+export default function AuditLog({ user, refresh, readOnly = false }) {
   const [rows, setRows] = useState([]);
-  useEffect(() => { api.audit(user).then(setRows); }, [user, refresh]);
+  useEffect(() => { (readOnly ? api.auditAll() : api.audit(user)).then(setRows); }, [user, refresh, readOnly]);
   return (
     <section>
       <h2>Audit log</h2>
       <p className="muted">Every step, from the chat and from clicks: who, when, why, which rule version, and whether a Foundry agent wrote the wording.</p>
+      {readOnly && <p className="muted">QE tester: showing every entry, for every user.</p>}
       <table>
         <thead><tr><th>Time</th><th>Actor</th><th>Channel</th><th>Workflow · step</th><th>Quote</th><th>Confirmed by</th><th>Reason</th><th>Rules</th><th>Answered by</th></tr></thead>
         <tbody>

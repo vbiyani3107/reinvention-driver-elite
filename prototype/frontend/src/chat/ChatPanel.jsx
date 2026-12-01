@@ -4,7 +4,10 @@ import { runAction } from "../actions";
 import Card from "../components/Card";
 import { LogoMark } from "../components/Logo";
 
-export default function ChatPanel({ user, quoteId, onCard }) {
+const SELLER_CHIPS = ["Will this pass?", "Fix the phasing", "Why was v1 rejected?", "Submit it"];
+const QE_CHIPS = ["Check Q-2025-00002", "Check Q-2025-00027", "help"];
+
+export default function ChatPanel({ user, quoteId, onCard, readOnly = false }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,10 +72,14 @@ export default function ChatPanel({ user, quoteId, onCard }) {
       <div className="chat-log" ref={log}>
         {messages.length === 0 && (
           <div className="chat-empty">
-            <p>Hi! I check your quotes before they go to approval, fix what I can and explain the rest.</p>
+            {readOnly ? (
+              <p>Hi! This is a read-only sign-in: I can open and pre-check any quote and explain a rejection, but I can't change anything.</p>
+            ) : (
+              <p>Hi! I check your quotes before they go to approval, fix what I can and explain the rest.</p>
+            )}
             <p className="muted">Try one of these:</p>
             <div className="chips">
-              {["Will this pass?", "Fix the phasing", "Why was v1 rejected?", "Submit it"].map((s) => (
+              {(readOnly ? QE_CHIPS : SELLER_CHIPS).map((s) => (
                 <button key={s} className="chip" disabled={busy} onClick={() => act({ kind: "say", message: s })}>{s}</button>
               ))}
             </div>
@@ -83,7 +90,7 @@ export default function ChatPanel({ user, quoteId, onCard }) {
             {m.role === "assistant" && <span className="bot"><LogoMark size={26} /></span>}
             <div className="bubble">
               {m.text && <div className="text">{m.text}</div>}
-              {m.role === "assistant" && <Card card={m.card} onAction={act} busy={busy} />}
+              {m.role === "assistant" && <Card card={m.card} onAction={act} busy={busy} readOnly={readOnly} />}
             </div>
           </div>
         ))}
@@ -91,7 +98,8 @@ export default function ChatPanel({ user, quoteId, onCard }) {
       </div>
       <form onSubmit={send}>
         <textarea rows={3} aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown}
-          placeholder={context ? `About ${context}, or paste meeting notes…` : "Ask about a deal, or paste meeting notes…"} />
+          placeholder={readOnly ? (context ? `About ${context}…` : "Ask about any quote, for example check Q-2025-00002…")
+            : context ? `About ${context}, or paste meeting notes…` : "Ask about a deal, or paste meeting notes…"} />
         <button className="primary" disabled={busy}>Send</button>
       </form>
     </aside>

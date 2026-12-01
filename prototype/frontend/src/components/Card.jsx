@@ -4,8 +4,9 @@ import StatusPill from "./StatusPill";
 
 const euro = (v) => (v == null ? "" : `€${Math.round(v).toLocaleString("en-GB")}`);
 const BUCKET = { housekeeping: "Housekeeping", suggested: "Suggested fix", ae_must_provide: "Needs you" };
+const READ_ONLY_NOTE = "Read-only sign-in: you can see the check, but not fix, confirm or submit.";
 
-function IssuesCard({ card, onAction, busy }) {
+function IssuesCard({ card, onAction, busy, readOnly }) {
   const fixable = card.issues.filter((i) => i.fix && i.fix.changes.length);
   return (
     <div className="card">
@@ -24,7 +25,7 @@ function IssuesCard({ card, onAction, busy }) {
           <li key={i.key} className={`issue sev-${i.severity}`}>
             <div>{i.text}</div>
             {i.fix && <span className="bucket">{BUCKET[i.fix.bucket]}</span>}
-            {i.fix?.changes.length > 0 && (
+            {!readOnly && i.fix?.changes.length > 0 && (
               <button disabled={busy} onClick={() => onAction({ kind: "propose", quote_id: card.quote_id, fix_ids: [i.fix.fix_id] })}>
                 Fix
               </button>
@@ -32,21 +33,25 @@ function IssuesCard({ card, onAction, busy }) {
           </li>
         ))}
       </ul>
-      <div className="row">
-        {fixable.length > 1 && (
-          <button disabled={busy} onClick={() => onAction({ kind: "propose", quote_id: card.quote_id, fix_ids: fixable.map((i) => i.fix.fix_id) })}>
-            Fix all I can
+      {readOnly ? (
+        <p className="muted">{READ_ONLY_NOTE}</p>
+      ) : (
+        <div className="row">
+          {fixable.length > 1 && (
+            <button disabled={busy} onClick={() => onAction({ kind: "propose", quote_id: card.quote_id, fix_ids: fixable.map((i) => i.fix.fix_id) })}>
+              Fix all I can
+            </button>
+          )}
+          <button className="primary" disabled={busy} onClick={() => onAction({ kind: "submit", quote_id: card.quote_id })}>
+            Submit
           </button>
-        )}
-        <button className="primary" disabled={busy} onClick={() => onAction({ kind: "submit", quote_id: card.quote_id })}>
-          Submit
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function ConfirmCard({ card, onAction, busy }) {
+function ConfirmCard({ card, onAction, busy, readOnly }) {
   const [texts, setTexts] = useState(() =>
     Object.fromEntries(card.items.filter((i) => i.needs_text).map((i) => [i.fix_id, i.draft_text || ""]))
   );
@@ -59,7 +64,7 @@ function ConfirmCard({ card, onAction, busy }) {
         {card.items.map((i) => (
           <li key={i.fix_id}>
             {i.summary} {i.eur_effect != null && <span className="muted">({euro(i.eur_effect)})</span>}
-            {(i.needs_text || i.needs_reason) && (
+            {!readOnly && (i.needs_text || i.needs_reason) && (
               <textarea
                 aria-label={`Text for ${i.fix_id}`}
                 placeholder={i.needs_reason ? "Reason (the approver will see it)" : "Text"}
@@ -71,32 +76,42 @@ function ConfirmCard({ card, onAction, busy }) {
         ))}
       </ul>
       {card.manual?.length > 0 && <p className="muted">Needs a person: {card.manual.join(" ")}</p>}
-      <div className="row">
-        <button
-          className="primary"
-          disabled={busy || done || missing}
-          onClick={() => {
-            setDone(true);
-            onAction({ kind: "confirm", run_id: card.run_id, token: card.token, texts });
-          }}
-        >
-          Confirm
-        </button>
-      </div>
+      {readOnly ? (
+        <p className="muted">{READ_ONLY_NOTE}</p>
+      ) : (
+        <div className="row">
+          <button
+            className="primary"
+            disabled={busy || done || missing}
+            onClick={() => {
+              setDone(true);
+              onAction({ kind: "confirm", run_id: card.run_id, token: card.token, texts });
+            }}
+          >
+            Confirm
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function OverrideCard({ card, onAction, busy }) {
+function OverrideCard({ card, onAction, busy, readOnly }) {
   const [reason, setReason] = useState("");
   return (
     <div className="card warn">
       <p>{card.text}</p>
       <ul>{card.issues.map((t) => <li key={t}>{t}</li>)}</ul>
-      <textarea aria-label="Override reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why submit now?" />
-      <button disabled={busy || !reason.trim()} onClick={() => onAction({ kind: "submit", quote_id: card.quote_id, override_reason: reason })}>
-        Submit anyway
-      </button>
+      {readOnly ? (
+        <p className="muted">{READ_ONLY_NOTE}</p>
+      ) : (
+        <>
+          <textarea aria-label="Override reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why submit now?" />
+          <button disabled={busy || !reason.trim()} onClick={() => onAction({ kind: "submit", quote_id: card.quote_id, override_reason: reason })}>
+            Submit anyway
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -107,11 +122,11 @@ export default function Card({ card, onAction, busy = false, readOnly = false })
     case "capture_confirm":
       return <CaptureCard card={card} onAction={onAction} busy={busy} readOnly={readOnly} />;
     case "issues":
-      return <IssuesCard card={card} onAction={onAction} busy={busy} />;
+      return <IssuesCard card={card} onAction={onAction} busy={busy} readOnly={readOnly} />;
     case "confirm":
-      return <ConfirmCard card={card} onAction={onAction} busy={busy} />;
+      return <ConfirmCard card={card} onAction={onAction} busy={busy} readOnly={readOnly} />;
     case "override_needed":
-      return <OverrideCard card={card} onAction={onAction} busy={busy} />;
+      return <OverrideCard card={card} onAction={onAction} busy={busy} readOnly={readOnly} />;
     case "status":
       return (
         <div className={`card ${card.outcome === "auto_approved" ? "good" : ""}`}>
@@ -119,6 +134,7 @@ export default function Card({ card, onAction, busy = false, readOnly = false })
         </div>
       );
     case "reroute":
+      if (readOnly) return <div className="card warn">Suggested route: {card.to.name}. {READ_ONLY_NOTE}</div>;
       return (
         <div className="card warn">
           <button disabled={busy} onClick={() => onAction({ kind: "reroute", quote_id: card.quote_id, to_person_id: card.to.person_id })}>
@@ -127,6 +143,14 @@ export default function Card({ card, onAction, busy = false, readOnly = false })
         </div>
       );
     case "choose_fix":
+      if (readOnly) {
+        return (
+          <div className="card">
+            <ul>{card.options.map((o) => <li key={o.fix_id}>{o.summary}</li>)}</ul>
+            <p className="muted">{READ_ONLY_NOTE}</p>
+          </div>
+        );
+      }
       return (
         <div className="card">
           {card.options.map((o) => (
