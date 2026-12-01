@@ -21,6 +21,7 @@ export default function App() {
   const [view, setView] = useState("tasks");
   const [quoteId, setQuoteId] = useState(null);
   const [refresh, setRefresh] = useState(0);
+  const [chatEpoch, setChatEpoch] = useState(0);
 
   useEffect(() => {
     api.users().then(setUsers);
@@ -69,10 +70,11 @@ export default function App() {
         {view === "processes" && <MyProcesses {...props} />}
         {view === "submit" && <SubmitDeal {...props} />}
         {view === "audit" && <AuditLog {...props} />}
-        {view === "demo" && <DemoControls {...props} />}
+        {view === "demo" && <DemoControls {...props} onReset={() => setChatEpoch((n) => n + 1)} />}
         {view === "deal" && quoteId && <DealDetail {...props} quoteId={quoteId} />}
       </main>
-      <ChatPanel user={user.user_id} quoteId={view === "deal" ? quoteId : null} onCard={onCard} />
+      {/* Reset rebuilds chat_messages and restarts its ids, so the panel must start over too. */}
+      <ChatPanel key={chatEpoch} user={user.user_id} quoteId={view === "deal" ? quoteId : null} onCard={onCard} />
     </div>
   );
 }

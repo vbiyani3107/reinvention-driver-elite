@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { runAction } from "../actions";
 import Card from "../components/Card";
@@ -9,10 +9,15 @@ export default function DealDetail({ user, quoteId, refresh, onCard }) {
   const [extra, setExtra] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // An action on a historical quote answers for its new working copy, and the page then switches to that id.
+  const carried = useRef(null);
 
   useEffect(() => { api.quote(user, quoteId).then(setQuote).catch((e) => setError(e.message)); }, [user, quoteId, refresh]);
   useEffect(() => {
-    setExtra(null);
+    const kept = carried.current?.quote_id === quoteId ? carried.current : null;
+    carried.current = null;
+    if (kept?.type === "issues") { setCard(kept); setExtra(null); return; }
+    setExtra(kept);
     api.precheck(user, quoteId, "gui").then(setCard).catch((e) => setError(e.message));
   }, [user, quoteId]);
 
@@ -21,6 +26,7 @@ export default function DealDetail({ user, quoteId, refresh, onCard }) {
     try {
       const next = await runAction(user, { ...action, channel: "gui" });
       if (next.type === "issues") { setCard(next); setExtra(null); } else setExtra(next);
+      if (next.quote_id && next.quote_id !== quoteId) carried.current = next;
       onCard(next);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }

@@ -175,6 +175,10 @@ class WorkflowEngine:
                               rule_set_version=RULESET["version"], confidence=1.0, confirmed_by=user_id, reason=text)
             applied.append(f["summary"])
         self.store.conn.execute("UPDATE workflow_runs SET status='done' WHERE run_id=?", (run_id,))
+        # Other pending proposals were built against lines that have just changed.
+        self.store.conn.execute(
+            "UPDATE workflow_runs SET status='expired' WHERE status='awaiting_confirm' AND quote_id IN (?, ?)",
+            (quote_id, working_id))
         self.store.conn.commit()
 
         # Re-run only the affected rules; keep the earlier results for the rest.
