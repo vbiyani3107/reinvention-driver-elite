@@ -274,7 +274,7 @@ The replay must reproduce the spec's numbers: at least one red issue on 44 of 49
 18 approved. Q-2025-00033 must fail R3 (about 22%), R5, R7 (amber) and R11. If the numbers differ, debug;
 never change the expected numbers to make a test pass.
 
-Done when: .venv/bin/pytest -q is green, python scripts/replay.py prints the expected counts,
+Done when: .venv/bin/pytest -q is green, .venv/bin/python -m scripts.replay prints the expected counts,
 one commit, pull request open.
 ```
 
