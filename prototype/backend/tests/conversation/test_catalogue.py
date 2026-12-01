@@ -5,7 +5,7 @@ import pytest
 from app.orchestrator.conversation.catalogue import Catalogue, CatalogueError
 from app.orchestrator.conversation.ports import Intent, Pending
 
-PHASE1 = {"precheck", "apply_fix", "submit", "explain_rejection", "offer", "ask"}
+PHASE1 = {"precheck", "apply_fix", "submit", "explain_rejection", "capture_meeting", "offer", "ask"}
 LATER = {"renewal_watch", "renewal_prep", "decision_pack", "draft_rejection", "log_offline_approval",
          "compare_terms", "contract_send", "assess_change", "book_deal"}
 CONTROL = {"approve", "help", "contact", "out_of_scope"}

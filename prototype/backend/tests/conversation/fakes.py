@@ -95,6 +95,12 @@ class FakeEngine:
         return {"type": "status", "quote_id": quote_id, "outcome": "human",
                 "text": "Sent to Jonas Weber (First Approver).", "override_reason": override_reason}
 
+    def capture_meeting(self, user_id, text, source, channel):
+        self.calls.append(("capture_meeting", source))  # a proposal, not a D365 write, so not in `writes`
+        run_id, token = self._new_run("capture", None)
+        return {"type": "capture_confirm", "run_id": run_id, "token": token, "quote_id": None,
+                "text": "Here's what I found in your meeting summary."}
+
     def confirm(self, user_id, run_id, token, texts, reason, channel):
         self.calls.append(("confirm", run_id, token, dict(texts or {}), reason))
         if self.fail_confirm is not None:

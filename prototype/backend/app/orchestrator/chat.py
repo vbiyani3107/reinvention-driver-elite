@@ -37,6 +37,9 @@ class EngineAdapter:
     def ask(self, user_id, question):
         return self.asker.answer(user_id, question)
 
+    def capture_meeting(self, user_id, text, source, channel):
+        return self.engine.capture_meeting(user_id, text=text, source=source, channel=channel)
+
 
 class DealsAdapter:
     """The Deals port: quote rows plus the owner, which lives on the opportunity."""

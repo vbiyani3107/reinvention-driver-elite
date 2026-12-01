@@ -8,9 +8,13 @@ from typing import Callable, List, Optional, Sequence, Tuple, Type
 from .catalogue import Catalogue
 from .policy import Decision, Policy
 from .ports import Audit, Deals, Engine, Intent, Pending, State
-from .understand import resolve, control
+from .understand import control, looks_like_meeting_text, meeting_source_hint, resolve
 
 CHANNEL = "chat"
+PASTE_OR_UPLOAD = "Paste the summary or your notes here, or upload the file under Submit a deal → Meeting summary."
+OFFER_TEXT = ("Upload the Excel offer or a meeting summary under Submit a deal, or paste the meeting summary or "
+              "your notes here. I'll build the draft quote and check it.")
+USE_THE_CARD = "Use Confirm on the card above: it needs your choices."
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS conversation_state (
   user_id TEXT PRIMARY KEY, current_quote TEXT, pending TEXT, queue TEXT,
@@ -98,7 +102,8 @@ class ConversationService:
         state = self.states.load(user_id)
         if quote_id:
             state.current_quote = quote_id
-        intents = self._interpret(state, text)
+        meeting = self._prepass(text)
+        intents = [meeting] if meeting else self._interpret(state, text)
         return intents, self.policy.decide(intents[0], user_id, persona) if intents else None
 
     # ---- one message ----
@@ -113,6 +118,12 @@ class ConversationService:
                 return [text_card("This confirmation has expired. Ask me again." if expired
                                   else "Nothing is waiting for your confirmation.")]
             return self._yes(state, persona)
+        meeting = self._prepass(text)
+        if meeting is not None:
+            state.pending, state.queue, state.clarify_count = None, [], 0
+            self._audit(state, "understood", input=f"<meeting text, {len(text.splitlines())} lines>",
+                        output=[{"name": meeting.name, "source": meeting.source}], confidence=meeting.confidence)
+            return self._step(state, persona, meeting)
         pending = state.pending
         if pending is not None and pending.awaiting_text:
             return self._take_text(state, text)
@@ -124,6 +135,13 @@ class ConversationService:
                 pending.intent.slots["quote"] = refs.quote
                 return self._step(state, persona, pending.intent)
         return self._understand(state, persona, text)
+
+    @staticmethod
+    def _prepass(text: str) -> Optional[Intent]:
+        """A pasted summary is data for Capture: it never reaches the understanders (conversation spec 7)."""
+        if not looks_like_meeting_text(text):
+            return None
+        return Intent("capture_meeting", {"meeting_text": text}, 1.0, False, "keywords")
 
     def _interpret(self, state: State, text: str) -> List[Intent]:
         refs = resolve(text, state.user_id, self.deals, state.current_quote)
@@ -194,6 +212,8 @@ class ConversationService:
             return [result] + self._settle(state, result, pending.quote_id)
         if pending.kind == "override":
             return [text_card("Tell me the reason for submitting with open issues, and I'll record it.")]
+        if pending.kind == "capture":
+            return [text_card(USE_THE_CARD)]
         if pending.kind in ("clarify", "next_step"):
             state.pending = None
             return self._step(state, persona, pending.intent)
@@ -224,6 +244,9 @@ class ConversationService:
             return []
         if card.get("type") == "override_needed":
             state.pending = self._pending("override", quote_id=new_quote, awaiting_text=True)
+            return []
+        if card.get("type") == "capture_confirm":
+            state.pending = self._pending("capture", run_id=card["run_id"], token=card["token"])
             return []
         if card.get("type") == "choose_fix" or not state.queue:
             return []
@@ -282,8 +305,13 @@ class ConversationService:
             return self.engine.submit(user, quote, intent.slots.get("override_reason"), CHANNEL)
         if name == "apply_fix":
             return self._fix(user, quote, intent.slots.get("fix_kinds") or [])
+        if name == "capture_meeting":
+            text = intent.slots.get("meeting_text")
+            if not text:
+                return text_card(PASTE_OR_UPLOAD)
+            return self.engine.capture_meeting(user, text, meeting_source_hint(text), CHANNEL)
         if name == "offer":
-            return text_card("Upload the Excel offer under Submit a deal and I'll build the quote and check it.")
+            return text_card(OFFER_TEXT)
         if name == "help":
             return self._help(persona)
         if name == "contact":
