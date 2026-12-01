@@ -1,0 +1,255 @@
+# The intent catalogue (spec section 4). Rows are in keyword priority order:
+# the keyword understander takes the first row whose keywords match.
+default_contact = "FBS"
+current_phase = "1"
+
+[[intent]]
+name = "approve"
+label = "approve"
+description = "The user asks the assistant to approve a deal. Always refused."
+personas = ["any"]
+writes = false
+contact = "your First approver"
+phase = "1"
+keywords = ['\bapprove (it|this|that|the|my)\b']
+samples = ["approve it for me"]
+
+[[intent]]
+name = "explain_rejection"
+label = "explain"
+description = "Why a quote version was rejected."
+personas = ["ae"]
+slots = { quote = "required", version = "optional" }
+writes = false
+workflow = "W5"
+agents = ["deal_checker", "configuration"]
+contact = "your First approver"
+phase = "1"
+keywords = ['\bwhy\b.*\breject', '\bexplain\b.*\breject']
+samples = ["why was v1 rejected?"]
+
+[[intent]]
+name = "contact"
+label = "name the contact"
+description = "Who the user should ask about something."
+personas = ["any"]
+slots = { question = "optional" }
+writes = false
+phase = "1"
+keywords = ['\bwho (do|should|can) i (ask|contact|talk to|speak to)\b', '\bwho handles\b']
+samples = ["who do I ask about SSP?"]
+
+[[intent]]
+name = "help"
+label = "help"
+description = "What the assistant can do."
+personas = ["any"]
+writes = false
+phase = "1"
+keywords = ['^\s*help\b', '\bwhat can you do\b']
+samples = ["what can you do?"]
+
+[[intent]]
+name = "renewal_prep"
+label = "prep the renewal for"
+description = "Build a renewal quote draft for an account."
+personas = ["cre", "ae"]
+slots = { account = "required" }
+writes = true
+workflow = "W8"
+agents = ["renewal"]
+contact = "the CRE"
+phase = "next90"
+keywords = ['\b(prep|prepare|draft|build)\b.*\brenewal']
+samples = ["prep the renewal quote for Bern Healthcare"]
+
+[[intent]]
+name = "renewal_watch"
+label = "list renewals"
+description = "Which renewals are at risk."
+personas = ["cre", "ae", "leadership"]
+slots = { account = "optional" }
+writes = false
+workflow = "W7"
+agents = ["renewal"]
+contact = "the CRE"
+phase = "next90"
+keywords = ['\brenewals?\b']
+samples = ["which renewals are at risk?"]
+
+[[intent]]
+name = "decision_pack"
+label = "prepare the decision pack for"
+description = "An approver's one-page summary of a queued quote."
+personas = ["approver"]
+slots = { quote = "required" }
+writes = false
+workflow = "W9"
+agents = ["approver_assistant"]
+contact = "the deal desk"
+phase = "next90"
+keywords = ['\bdecision pack\b']
+samples = ["show me the decision pack"]
+
+[[intent]]
+name = "draft_rejection"
+label = "draft the rejection for"
+description = "An approver drafts a structured rejection reason."
+personas = ["approver"]
+slots = { quote = "required" }
+writes = true
+workflow = "W10"
+agents = ["approver_assistant"]
+contact = "the deal desk"
+phase = "next90"
+keywords = ['\bdraft (a |the )?rejection\b']
+samples = ["draft a rejection for this quote"]
+
+[[intent]]
+name = "log_offline_approval"
+label = "log the offline approval for"
+description = "An approver records an approval given in Teams or on a call."
+personas = ["approver"]
+slots = { quote = "required" }
+writes = true
+workflow = "W11"
+agents = ["approver_assistant"]
+contact = "the deal desk"
+phase = "next90"
+keywords = ['\b(offline|verbal) approval\b']
+samples = ["log my verbal approval"]
+
+[[intent]]
+name = "assess_change"
+label = "assess the change to"
+description = "What changed on a quote after approval or signature."
+personas = ["ae"]
+slots = { quote = "required" }
+writes = false
+workflow = "W12b"
+agents = ["contract", "routing"]
+contact = "Legal"
+phase = "after180"
+keywords = ['\bwhat changed\b', '\bassess (the |this )?change\b']
+samples = ["what changed since approval?"]
+
+[[intent]]
+name = "compare_terms"
+label = "compare the terms of"
+description = "Compare contract clauses, T&Cs or the MCCA with the standard."
+personas = ["ae", "legal"]
+slots = { quote = "required" }
+writes = false
+workflow = "W13"
+agents = ["terms"]
+contact = "Legal"
+phase = "after180"
+keywords = ['\bmcca\b', '\bclauses?\b', '\bt&cs?\b', '\bterms and conditions\b']
+samples = ["is the MCCA clause ok?"]
+
+[[intent]]
+name = "contract_send"
+label = "send the contract for"
+description = "Build the contract package and send it for signature."
+personas = ["ae"]
+slots = { quote = "required" }
+writes = true
+workflow = "W12a"
+agents = ["contract"]
+contact = "Legal"
+phase = "after180"
+keywords = ['\bdocusign\b', '\bsend (the )?contract\b', '\bcontract package\b']
+samples = ["send the contract via DocuSign"]
+
+[[intent]]
+name = "book_deal"
+label = "book"
+description = "Mark the deal Closed Won with the signed version."
+personas = ["ae"]
+slots = { quote = "required" }
+writes = true
+workflow = "W12c"
+agents = ["contract"]
+contact = "Legal"
+phase = "after180"
+keywords = ['\bbook (the |this )?deal\b', '\bclosed won\b']
+samples = ["book the deal"]
+
+[[intent]]
+name = "submit"
+label = "submit"
+description = "Submit a quote for approval (asks for a reason if red issues are open)."
+personas = ["ae"]
+slots = { quote = "required", override_reason = "optional" }
+writes = true
+confirm_in_chat = true  # the engine's submit has no token gate; in the GUI the Submit click is the confirmation
+workflow = "W4"
+agents = ["configuration", "deal_checker", "routing"]
+contact = "the deal desk"
+phase = "1"
+keywords = ['\bsubmit\b']
+samples = ["submit it", "submit it anyway because the customer signs Friday"]
+
+[[intent]]
+name = "apply_fix"
+label = "fix"
+description = "Prepare one or more fixes on a quote (phasing, sunset SKU swap, price floor, remove a line)."
+personas = ["ae"]
+slots = { quote = "required", fix_kinds = "required" }
+writes = true
+workflow = "W2"
+agents = ["configuration", "deal_checker"]
+contact = "FBS"
+phase = "1"
+keywords = ['\b(fix|fixes|rephase|swap|remove|raise|replace)\b']
+samples = ["fix the phasing", "swap the sunset SKU and remove the AI unit"]
+
+[[intent]]
+name = "offer"
+label = "build a quote from"
+description = "Turn an Excel offer into a draft quote."
+personas = ["ae"]
+slots = { offer_file = "required" }
+writes = true
+workflow = "W3"
+agents = ["capture"]
+contact = "FBS"
+phase = "1"
+keywords = ['\b(offer|excel|spreadsheet)\b']
+samples = ["turn my offer into a quote"]
+
+[[intent]]
+name = "precheck"
+label = "check"
+description = "Pre-check a quote: will it pass, what are the issues."
+personas = ["ae"]
+slots = { quote = "required", version = "optional" }
+writes = false
+workflow = "W1"
+agents = ["configuration", "deal_checker", "routing"]
+contact = "FBS"
+phase = "1"
+keywords = ['\b(pass|check|ready|pre-?check|issues?|problems?|blockers?)\b']
+samples = ["will this pass?"]
+
+[[intent]]
+name = "ask"
+label = "answer"
+description = "Any read-only question about the user's deals."
+personas = ["any"]
+slots = { question = "optional" }
+writes = false
+workflow = "W6"
+agents = []
+phase = "1"
+samples = ["which of my deals are stuck?"]
+
+[[intent]]
+name = "out_of_scope"
+label = "reply"
+description = "Small talk or anything unrelated to deals."
+personas = ["any"]
+slots = { question = "optional" }
+writes = false
+phase = "1"
+samples = ["what's the weather like?"]
