@@ -1,0 +1,865 @@
+<title>Nexlara Personas and Conversations</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: sibling of the Deal Approval Playbook. One reading column; persona cards laid out like a persona slide (stats panel, four quadrants, side summary). */
+:root{
+  --bg:#f7f6fb; --surface:#ffffff; --ink:#1b1630; --muted:#5e5875; --line:#dedbe9;
+  --accent:#6d1fd1; --accent-soft:#efe6fd; --accent-ink:#ffffff;
+  --bad:#b4233c; --bad-soft:#fbe9ec; --good:#137a4e; --good-soft:#e3f4eb; --warn:#9a5b00; --warn-soft:#fdf1dc;
+  --display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body:"Public Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13101d; --surface:#1c1829; --ink:#ece9f6; --muted:#a59fbd; --line:#332d47;
+  --accent:#b58cff; --accent-soft:#2b2145; --accent-ink:#13101d;
+  --bad:#ff7d93; --bad-soft:#3a1a24; --good:#5fd49c; --good-soft:#15301f; --warn:#f2b55a; --warn-soft:#352612;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13101d; --surface:#1c1829; --ink:#ece9f6; --muted:#a59fbd; --line:#332d47;
+  --accent:#b58cff; --accent-soft:#2b2145; --accent-ink:#13101d;
+  --bad:#ff7d93; --bad-soft:#3a1a24; --good:#5fd49c; --good-soft:#15301f; --warn:#f2b55a; --warn-soft:#352612;
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1180px;margin:0 auto;padding-block:40px 80px}
+h1,h2,h3,h4{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(2rem,5vw,3.1rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(1.45rem,3vw,1.95rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.15rem;font-weight:700}
+p{margin:0;max-width:70ch}
+ul{margin:0;padding-left:1.1em;display:grid;gap:6px}
+.eyebrow{font:700 .75rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.muted{color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header.hero{display:grid;gap:16px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+.hero .lede{font-size:1.12rem;color:var(--muted)}
+.caveat{font-size:.9rem;background:var(--warn-soft);padding:12px 14px;border-radius:6px;max-width:none}
+.caveat strong{color:var(--warn)}
+
+nav.index{position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
+  display:flex;gap:4px 18px;flex-wrap:wrap;padding-block:12px;font:500 .8rem/1.4 var(--mono)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);z-index:10;background:var(--bg)}
+nav.index a{text-decoration:none;color:var(--muted);white-space:nowrap}
+nav.index a:hover{color:var(--accent)}
+@media (max-width:700px){nav.index{flex-wrap:nowrap;overflow-x:auto}}
+
+section{display:grid;gap:20px;padding-block:52px 8px;scroll-margin-top:56px}
+.sec-head{display:grid;gap:8px}
+
+/* conversation-first model */
+.model{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.lanes{display:grid;grid-template-columns:1fr 1.25fr 1.25fr 1fr;gap:14px;min-width:880px}
+.lane{display:grid;gap:8px;align-content:start}
+.lane > .t{font:700 .72rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-bottom:6px;border-bottom:2px solid var(--line)}
+.lane.front > .t{color:var(--accent);border-color:var(--accent)}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:.86rem;line-height:1.4}
+.lane.front .box{background:var(--accent-soft);border-color:transparent}
+.box b{display:block;font-size:.88rem}
+.box small{color:var(--muted);font-family:var(--mono);font-size:.7rem}
+.guard{min-width:880px;margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:6px;background:var(--good-soft);font-size:.85rem}
+.guard b{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--good);margin-right:6px}
+.guard span{background:var(--surface);padding:3px 8px;border-radius:4px}
+
+.starts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.start{display:grid;gap:6px;padding:14px 16px;border-top:3px solid var(--accent);background:var(--surface)}
+.start .k{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.start q{font-style:italic}
+
+/* worked conversation */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:820px){.split{grid-template-columns:1fr}}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:10px;align-content:start;min-width:0}
+.pane > .t{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:.9rem;line-height:1.45}
+.msg.u{justify-self:end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:3px}
+.msg.a{justify-self:start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:3px}
+.msg .who{display:block;font:700 .66rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-bottom:3px}
+.msg .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.msg .chips span{font:600 .74rem/1 var(--body);padding:5px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.log{display:grid;gap:0;font-size:.84rem}
+.log div{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.log div:last-child{border-bottom:none}
+.log time{font:500 .74rem/1.5 var(--mono);color:var(--muted)}
+.log code{font:500 .76rem/1 var(--mono);background:var(--bg);padding:2px 5px;border-radius:3px}
+.tag{display:inline-block;font:700 .66rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:3px 6px;border-radius:3px;margin-right:4px;vertical-align:1px}
+.tag.read{background:var(--accent-soft);color:var(--accent)}
+.tag.write{background:var(--warn-soft);color:var(--warn)}
+.tag.human{background:var(--good-soft);color:var(--good)}
+
+/* persona chips */
+.pchips{display:flex;flex-wrap:wrap;gap:8px}
+.pchips a{font:600 .82rem/1 var(--body);text-decoration:none;padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.pchips a:hover{border-color:var(--accent);color:var(--accent)}
+.pchips a i{font-style:normal;font:500 .68rem/1 var(--mono);color:var(--muted);margin-left:6px}
+
+/* persona card */
+.persona{display:grid;grid-template-columns:230px 1fr 260px;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;scroll-margin-top:64px}
+@media (max-width:1100px){.persona{grid-template-columns:220px 1fr}.persona .side{grid-column:1 / -1}}
+@media (max-width:700px){.persona{grid-template-columns:1fr}}
+.persona > *{min-width:0}
+.stats{background:var(--accent-soft);border-radius:8px;padding:16px;display:grid;gap:10px;align-content:start;border-bottom:5px solid var(--accent)}
+.stats .role{font:700 .68rem/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.stats h3{font-size:1.35rem}
+.stats .kind{font:600 .72rem/1 var(--body);padding:4px 7px;border-radius:4px;background:var(--surface);justify-self:start}
+.stats dl{margin:0;display:grid;gap:7px;font-size:.86rem}
+.stats dt{font-weight:700;display:inline}
+.stats dd{display:inline;margin:0}
+.stats .quote{font-style:italic;font-size:.92rem;border-left:3px solid var(--accent);padding-left:10px}
+.quads{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:860px){.quads{grid-template-columns:1fr}}
+.quad{background:var(--bg);border-radius:6px;overflow:hidden;display:grid;align-content:start}
+.quad > h4{font:700 .8rem/1.2 var(--body);background:var(--accent);color:var(--accent-ink);padding:8px 12px;text-align:center}
+.quad.pain > h4{background:var(--bad);color:var(--surface)}
+.quad > ul,.quad > .convs{padding:12px 12px 12px 28px;font-size:.87rem;line-height:1.45}
+.quad.conv{grid-column:1 / -1}
+.convs{padding:0 !important;display:grid}
+.conv-row{display:grid;grid-template-columns:1fr 1.5fr auto;gap:12px;padding:10px 12px;border-top:1px solid var(--line);font-size:.85rem;line-height:1.4;align-items:start}
+.conv-row:first-child{border-top:none}
+.conv-row.head{font:700 .66rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-block:8px}
+.conv-row .say{font-style:italic}
+.conv-row .say b{font-style:normal}
+@media (max-width:700px){.conv-row{grid-template-columns:1fr}.conv-row.head{display:none}}
+.cp{font:600 .72rem/1.2 var(--body);padding:3px 7px;border-radius:4px;white-space:nowrap}
+.cp.none{background:var(--accent-soft);color:var(--accent)}
+.cp.confirm{background:var(--warn-soft);color:var(--warn)}
+.cp.decide{background:var(--good-soft);color:var(--good)}
+.side{background:var(--bad-soft);border-radius:8px;padding:14px 16px;display:grid;gap:10px;align-content:start;font-size:.87rem;line-height:1.45}
+.side h4{font-size:1rem}
+.side .k{font-weight:700;font-style:italic}
+.ev{font:500 .74rem/1.4 var(--mono);color:var(--muted)}
+.pstack{display:grid;gap:22px}
+
+/* pain matrix */
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.87rem;min-width:820px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font:700 .7rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:none}
+td.dots{font-family:var(--mono);letter-spacing:.1em;color:var(--bad);white-space:nowrap}
+
+/* question bank */
+.qb{display:grid;gap:18px}
+.qcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px}
+.qcard header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.qcard header .r{color:var(--muted);font-size:.9rem}
+.qcard .why{font-size:.92rem}
+.qgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+@media (max-width:860px){.qgrid{grid-template-columns:1fr}}
+.qgrid > div{min-width:0}
+.qlist{display:grid;gap:10px;counter-reset:q;padding:0;list-style:none}
+.qlist li{counter-increment:q;display:grid;grid-template-columns:28px 1fr;gap:8px;font-size:.9rem}
+.qlist li::before{content:counter(q);font:700 .75rem/1.9 var(--mono);color:var(--accent);background:var(--accent-soft);border-radius:4px;text-align:center;height:22px}
+.qlist .q{font-weight:600}
+.qlist .ch{display:block;font-size:.8rem;color:var(--muted);margin-top:2px}
+.qlist .ch b{color:var(--ink)}
+.sub{font:700 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.boxlist{display:grid;gap:10px}
+.mini{border-radius:6px;padding:10px 12px;font-size:.86rem;line-height:1.45}
+.mini.no{background:var(--bg)}
+.mini.demo{background:var(--accent-soft)}
+.mini.unlock{background:var(--warn-soft)}
+.mini b.l{display:block;font:700 .68rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.mini.demo b.l{color:var(--accent)} .mini.unlock b.l{color:var(--warn)} .mini.no b.l{color:var(--muted)}
+
+/* session plan */
+.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.slot{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:6px;align-content:start}
+.slot .k{font:700 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.slot.free .k{color:var(--good)} .slot.demo .k{color:var(--accent)}
+.slot.free{border-top:4px solid var(--good)} .slot.demo{border-top:4px solid var(--accent)}
+.slot h4{font-size:1rem}
+.slot p{font-size:.86rem}
+.slot .gate{font-size:.8rem;color:var(--muted)}
+
+.craft{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.craft div{background:var(--surface);border-left:3px solid var(--accent);padding:12px 14px;font-size:.88rem;display:grid;gap:4px}
+.craft b{font-family:var(--display);font-size:1rem}
+.craft .bad{color:var(--bad)} .craft .ok{color:var(--good)}
+
+/* eight questions */
+.eq{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.eq div{background:var(--accent-soft);border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:34px 1fr;gap:2px 8px;font-size:.86rem;line-height:1.4}
+.eq b.n{font:800 1.05rem/1.2 var(--display);color:var(--accent);grid-row:span 3}
+.eq b.t{font-weight:700}
+.eq span.s{color:var(--muted);font-size:.8rem}
+.eq span.us{font-size:.84rem}
+.synth{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:10px}
+.synth .shape{font:700 clamp(1.15rem,2.4vw,1.45rem)/1.3 var(--display);color:var(--accent)}
+.verdict{font:700 .66rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:4px 7px;border-radius:4px;white-space:nowrap;display:inline-block}
+.v-remove{background:var(--bad-soft);color:var(--bad)}
+.v-absorb{background:var(--warn-soft);color:var(--warn)}
+.v-automate{background:var(--accent-soft);color:var(--accent)}
+.v-redesign{background:var(--good-soft);color:var(--good)}
+.v-human{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.steps{display:grid;gap:14px}
+.stepcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;scroll-margin-top:64px}
+.stepcard > header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.stepcard > header .no{font:700 .72rem/1 var(--mono);color:var(--muted)}
+.stepcard > header h3{flex:1 1 260px}
+.stepcard .today{padding:10px 16px;font-size:.87rem;background:var(--bad-soft)}
+.stepcard .today b{color:var(--bad)}
+.eight{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}
+@media (max-width:980px){.eight{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.eight{grid-template-columns:1fr}}
+.eight > div{background:var(--surface);padding:10px 14px;font-size:.85rem;line-height:1.45;display:grid;gap:3px;align-content:start;min-width:0}
+.eight .qh{font:700 .66rem/1.2 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+.eight > div.q8{background:var(--good-soft)}
+.eight > div.q8 .qh{color:var(--good)}
+.eight > div.q6 .qh{color:var(--bad)}
+.stepcard footer{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-top:1px solid var(--line)}
+@media (max-width:700px){.stepcard footer{grid-template-columns:1fr}}
+.stepcard footer > div{background:var(--bg);padding:10px 16px;font-size:.86rem;line-height:1.45;min-width:0}
+.stepcard footer b.l{display:block;font:700 .66rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.stepcard .evid{font:500 .72rem/1.4 var(--mono);color:var(--muted)}
+.overview td:first-child{white-space:nowrap}
+.overview a{text-decoration:none;font-weight:700}
+.grp{font:700 .72rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:10px}
+
+footer.page{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <span class="eyebrow">Reinvention Driver Elite · Process first, before we build</span>
+  <h1>Nexlara personas and the conversations that would help them</h1>
+  <p class="lede">First, every step of today's deal process run through the eight Reimagine questions. Then who touches a Nexlara deal, what hurts for each of them, what they would say to a single deal assistant, and what the agents do in the background when they say it. The last part is the question bank for our three free clarification sessions and the demos after them.</p>
+  <p class="caveat"><strong>Read this first.</strong> Every figure tagged <span class="num">data</span> comes from the synthetic appendix data or the brief. Tenure, age, location and quotes are proto-persona assumptions for us to validate in sessions. The five named people are the brief's stakeholders; the other three are roles with no stakeholder to interview, so we test them through Lars and Mia. "Deal Assistant" is a working name.</p>
+</header>
+
+<nav class="index" aria-label="Sections">
+  <a href="#process">Eight questions</a>
+  <a href="#steps">Step by step</a>
+  <a href="#model">Conversation first</a>
+  <a href="#example">One conversation</a>
+  <a href="#personas">Personas</a>
+  <a href="#pains">Pain map</a>
+  <a href="#questions">Question bank</a>
+  <a href="#plan">Session plan</a>
+  <a href="#craft">How to ask</a>
+</nav>
+
+<section id="process">
+  <div class="sec-head">
+    <span class="eyebrow">Process first · Reimagine playbook</span>
+    <h2>Eight questions, asked of every step of the deal</h2>
+    <p class="muted">Before personas or agents, we interrogate the process itself. Each step of today's flow from the brief, and each cross-cutting problem in section 4 of the brief, goes through the same eight questions. The right-hand line on each card is what that question means for Nexlara.</p>
+  </div>
+  <div class="eq">
+    <div><b class="n">Q1</b><b class="t">What is the real outcome?</b><span class="s">Outcome, not activity</span><span class="us">What the step is for, not what people do in it.</span></div>
+    <div><b class="n">Q2</b><b class="t">What constraints shaped it?</b><span class="s">Name the limitation</span><span class="us">The tool, rule or habit that made the step look the way it does.</span></div>
+    <div><b class="n">Q3</b><b class="t">Which have evaporated?</b><span class="s">Locate the opportunity</span><span class="us">Constraints that no longer hold with agents and live data.</span></div>
+    <div><b class="n">Q4</b><b class="t">What capabilities can we operationalise?</b><span class="s">Map to redesign levers</span><span class="us">Which agent or capability takes the work.</span></div>
+    <div><b class="n">Q5</b><b class="t">What stays human?</b><span class="s">Judgement and accountability</span><span class="us">Decisions a person makes and answers for.</span></div>
+    <div><b class="n">Q6</b><b class="t">What must never be fully automated?</b><span class="s">Consequence and trust</span><span class="us">Actions where a wrong move costs money, compliance or a customer.</span></div>
+    <div><b class="n">Q7</b><b class="t">Is this a horseless carriage?</b><span class="s">The three-part test</span><span class="us">Our reading of the test: same steps? same hand-offs? same old constraint assumed? Three yeses means we only sped up the old way.</span></div>
+    <div><b class="n">Q8</b><b class="t">What is the new shape?</b><span class="s">The synthesis</span><span class="us">The step as we'd design it today.</span></div>
+  </div>
+  <div class="synth">
+    <span class="eyebrow">The whole process, through all eight</span>
+    <p class="shape">Prepare by agents, approve by exception, decide by people.</p>
+    <ul>
+      <li><b>Q1 Outcome:</b> a deal the customer signs, priced and recognised correctly, approved the first time. Approval is a control, not the goal.</li>
+      <li><b>Q2 Constraints:</b> perpetual-era CPQ, checks that run only at submit, sequential DoA queues, side tools with no integration, communication by email.</li>
+      <li><b>Q3 Evaporated:</b> "only a person can read a flag", "checks must wait until submit", "every deal needs a human look", "any change restarts everything". 41 of 49 rejections were preventable before submit.</li>
+      <li><b>Q4 Capabilities:</b> quote preparation, deal health, compliance and routing agents behind one conversation, writing back to CPQ.</li>
+      <li><b>Q5 Stays human:</b> commercial strategy and negotiation, judgement on exceptions, DoA approvals above threshold, setting the rules.</li>
+      <li><b>Q6 Never fully automated:</b> approval above DoA, waiving a Blocker, pricing below LEP, non-standard legal terms, setting SSP, sending price or contract to a customer.</li>
+      <li><b>Q7 Horseless carriage risk:</b> a chatbot that answers questions about the old process, or a better ML score on the same queue. Both keep the old steps.</li>
+      <li><b>Q8 New shape:</b> the quote is built once and checked while it is built; clean deals in policy approve themselves; approvers see only exceptions with a decision pack; changes go only to the people they affect.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="steps">
+  <div class="sec-head">
+    <span class="eyebrow">Step by step</span>
+    <h2>Every step and every problem, with our thinking and the question to ask</h2>
+    <p class="muted">Steps 1 to 11 follow the brief's net-new flow, then renewals, then the problems that cut across steps. The verdict says what happens to the step: <span class="verdict v-remove">Remove</span> <span class="verdict v-absorb">Absorb</span> <span class="verdict v-automate">Automate</span> <span class="verdict v-redesign">Redesign</span> <span class="verdict v-human">Keep human</span>.</p>
+  </div>
+  <div class="tbl-wrap"><table class="overview" id="stepOverview"></table></div>
+  <div class="steps" id="stepCards"></div>
+</section>
+
+<section id="model">
+  <div class="sec-head">
+    <span class="eyebrow">The concept</span>
+    <h2>One conversation up front, agents doing the work behind it</h2>
+    <p class="muted">The brief says AEs and approvers already talk over Teams and email, outside the system. We keep the conversation where people already are and move the work behind it. The person never opens CPQ to find out what is wrong; the assistant tells them, proposes the fix, and writes it back to CPQ once they confirm.</p>
+  </div>
+  <div class="model">
+    <div class="lanes">
+      <div class="lane">
+        <div class="t">Who speaks</div>
+        <div class="box"><b>Sellers</b>AE, CRE. On the phone between customer meetings.</div>
+        <div class="box"><b>Checkers</b>First and Super Approvers, MU CFO.</div>
+        <div class="box"><b>Helpers</b>FBS specialists.</div>
+        <div class="box"><b>Owners</b>GCF, Commercial Finance, CRO, CX.</div>
+      </div>
+      <div class="lane front">
+        <div class="t">Front stage · what people see</div>
+        <div class="box"><b>Deal Assistant in Teams and mobile</b>Plain-language questions and answers. Buttons for the likely next step.</div>
+        <div class="box"><b>Nudges</b>The assistant speaks first when something changes: a flag, a stalled approval, an approver out of office.</div>
+        <div class="box"><b>Confirm cards</b>Before any change: "I'll do X in CPQ. Confirm?"</div>
+        <div class="box"><b>Decision pack</b>For approvers: what's different, why, the risk, one tap to decide.</div>
+      </div>
+      <div class="lane">
+        <div class="t">Backstage · agents</div>
+        <div class="box"><b>Quote preparation agent</b>Builds CPQ lines from the Excel offer. Prices against LEP.<br><small>replaces re-keying</small></div>
+        <div class="box"><b>Deal health agent</b>Explains each DHI flag and proposes the fix.<br><small>replaces FBS decoding</small></div>
+        <div class="box"><b>Compliance agent</b>SSP, ASC 606, phasing, T&amp;C and licence rules while the quote is built.<br><small>replaces late checks</small></div>
+        <div class="box"><b>Routing agent</b>Auto-approves within policy, sends the rest to the right DoA tier, re-routes only what changed.<br><small>replaces one-size routing</small></div>
+      </div>
+      <div class="lane">
+        <div class="t">Systems of record</div>
+        <div class="box"><b>D365 CPQ</b>Quotes, BOM, approvals. Stays the system of record.</div>
+        <div class="box"><b>D365 CRM · ONE360</b>Opportunity, account, contract history.</div>
+        <div class="box"><b>Pricing App · DMT</b>SKU rates, LEP, phasing. Folded in over time.</div>
+        <div class="box"><b>ServiceNow · AskQ2C</b>Tickets and policy answers. Folded in over time.</div>
+      </div>
+    </div>
+    <div class="guard"><b>Always true</b>
+      <span>Person confirms every write</span><span>Writes go to CPQ, never around it</span><span>Every action logged: who, when, why</span><span>No approval beyond DoA authority</span><span>Judgement calls stay with people</span><span>Nothing hard-deleted</span>
+    </div>
+  </div>
+  <div class="starts">
+    <div class="start"><span class="k">Person asks</span><q>Will this quote pass?</q><p class="muted">Pull. The person starts it, in their own words.</p></div>
+    <div class="start"><span class="k">Assistant nudges</span><q>Your Y1 ACV is 42% of total. I can rephase it to 50%.</q><p class="muted">Push. The assistant spots a problem before the person does.</p></div>
+    <div class="start"><span class="k">Event triggers</span><q>Your approver is out until Monday. Route to the Super Approver?</q><p class="muted">The system reacts to something that happened, then asks.</p></div>
+  </div>
+</section>
+
+<section id="example">
+  <div class="sec-head">
+    <span class="eyebrow">Worked example · Lars, in the car park before a customer meeting</span>
+    <h2>What Lars sees, and what happens behind it</h2>
+    <p class="muted">The left side is the whole of Lars's effort. The right side is the work that today costs 6.4 hours, an FBS hand-off and about ten days of waiting.</p>
+  </div>
+  <div class="split">
+    <div class="pane" aria-label="Front stage conversation">
+      <span class="t">Front stage · Teams on Lars's phone</span>
+      <div class="msg u"><span class="who">Lars</span>Turn my Excel offer for Hansewerk into a quote and tell me if it'll pass.</div>
+      <div class="msg a"><span class="who">Deal Assistant</span>Done: 7 lines, 3-year Subscription+Overage, €1.4M ACV. Two things will get it rejected:
+        <br>1. Year-1 is 42% of total ACV. The rule is at least 50%.
+        <br>2. The overage line has no stand-alone selling price, which ASC 606 needs.
+        <br>CPQ also added an AI capacity unit you didn't quote.
+        <div class="chips"><span>Fix phasing</span><span>Remove AI unit</span><span>Keep AI unit</span></div></div>
+      <div class="msg u"><span class="who">Lars</span>Fix phasing. Remove the AI unit, customer said no on Tuesday.</div>
+      <div class="msg a"><span class="who">Deal Assistant</span>I'll move €118k into year 1 (now 51%) and remove the AI unit with your note "Customer declined, call 26 Nov". Confirm?
+        <div class="chips"><span>Confirm</span><span>Show me first</span></div></div>
+      <div class="msg u"><span class="who">Lars</span>Confirm</div>
+      <div class="msg a"><span class="who">Deal Assistant</span>Updated in CPQ. The SSP gap needs Commercial Finance; I've asked them and will tell you when it's in. Then this goes to Jonas (First Approver), usually about 2 days for a deal like this.</div>
+    </div>
+    <div class="pane" aria-label="Backstage log">
+      <span class="t">Backstage · what the agents did</span>
+      <div class="log">
+        <div><time>08:41</time><span><span class="tag read">read</span>Quote prep agent parses the Excel offer, looks up 7 SKUs in the Pricing App, checks each net price against LEP.</span></div>
+        <div><time>08:41</time><span><span class="tag write">write</span>Creates draft quote and BOM lines in CPQ against the CRM opportunity. Draft only, nothing submitted.</span></div>
+        <div><time>08:41</time><span><span class="tag read">read</span>Compliance agent runs the pre-check: DHI <code>DHI-C-002</code> phasing, <code>DHI-C-007</code> SSP missing, <code>DHI-C-003</code> auto-attached AI unit.</span></div>
+        <div><time>08:42</time><span><span class="tag read">read</span>Deal health agent turns the three flags into plain language and drafts fixes it can make and ones it can't.</span></div>
+        <div><time>08:43</time><span><span class="tag human">human</span>Lars confirms. The decision and his note are logged with actor, time and rationale.</span></div>
+        <div><time>08:43</time><span><span class="tag write">write</span>Rephases ACV in CPQ and removes the AI unit inside CPQ. No ServiceNow ticket.</span></div>
+        <div><time>08:43</time><span><span class="tag write">write</span>Raises an SSP request to the Commercial Finance owner of the SKU, linked to the quote.</span></div>
+        <div><time>08:44</time><span><span class="tag read">read</span>Routing agent: €1.4M ACV is above the auto-approval line, so First Approver tier. Approver is in office. Estimate from similar past deals.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="personas">
+  <div class="sec-head">
+    <span class="eyebrow">Personas</span>
+    <h2>Eight people who touch a deal</h2>
+    <p class="muted">Each card follows the same shape: quick stats, needs, frustrations, how to reach them, and the conversations that would help. The table at the bottom of each card is the bridge into the build: what they say, what runs in the background, and where a person stays in charge.</p>
+  </div>
+  <div class="pchips" id="pchips"></div>
+  <p class="muted" style="font-size:.85rem">Checkpoint key: <span class="cp none">Read only</span> nothing changes · <span class="cp confirm">Confirm</span> person approves the write · <span class="cp decide">Person decides</span> a judgement call the agent only prepares.</p>
+  <div class="pstack" id="pstack"></div>
+</section>
+
+<section id="pains">
+  <div class="sec-head">
+    <span class="eyebrow">Pain map</span>
+    <h2>Who feels each pain, and how hard</h2>
+    <p class="muted">Read down a column to see a persona's day; read across to see which pain hits the most people. The rows with the most dots are where one conversation helps several people at once.</p>
+  </div>
+  <div class="tbl-wrap"><table id="painTable"></table></div>
+</section>
+
+<section id="questions">
+  <div class="sec-head">
+    <span class="eyebrow">Question bank</span>
+    <h2>What to ask each Nexlara stakeholder</h2>
+    <p class="muted">The brief gives us three free sessions; after that every conversation costs a demo. So each free question below is one where the answer changes what we build. Under each question is what the answer changes. Questions the data already answers are listed so nobody wastes a session on them.</p>
+  </div>
+  <div class="qb" id="qb"></div>
+</section>
+
+<section id="plan">
+  <div class="sec-head">
+    <span class="eyebrow">Session plan</span>
+    <h2>Three free sessions, then show before we ask</h2>
+    <p class="muted">Free sessions go to the people whose answers change the design: the rule owner, the user and the compliance owner. The sponsor and the change owner get something to react to instead.</p>
+  </div>
+  <div class="plan">
+    <div class="slot free"><span class="k">Free 1 · first hour</span><h4>Mia Hoffmann · GCF</h4><p>Auto-approval line, which DoA tiers are policy, how offline approvals happen.</p><p class="gate">Changes: routing agent rules. Aim to unlock the bypass log.</p></div>
+    <div class="slot free"><span class="k">Free 2 · first hour</span><h4>Lars Brandt · Senior AE</h4><p>Last rejected quote told as a story, where Lars works, when an agent may act alone.</p><p class="gate">Changes: front-stage channel and confirm rules.</p></div>
+    <div class="slot free"><span class="k">Free 3 · mid-morning</span><h4>Priya Nair · VP Comm. Finance</h4><p>What "ASC 606-compliant at submission" means in checks, SSP ownership, the never-auto list.</p><p class="gate">Changes: compliance agent checks.</p></div>
+    <div class="slot demo"><span class="k">Demo 1 · after lunch</span><h4>Lars · pre-check in chat</h4><p>His own rejected quote run through the assistant. Would he have submitted? What would he ignore?</p><p class="gate">Tests: adoption and the confirm step.</p></div>
+    <div class="slot demo"><span class="k">Demo 2 · afternoon</span><h4>Mia · decision pack and auto-approve</h4><p>Replay of history at her threshold. Which of these would she not let through?</p><p class="gate">Tests: the auto-approval line and audit trail.</p></div>
+    <div class="slot demo"><span class="k">Demo 3 · optional</span><h4>Sasha or James</h4><p>Sasha: ARR stuck and the replay results. James: the seller journey and FBS role.</p><p class="gate">Tests: the 90-day ask and the change plan.</p></div>
+  </div>
+</section>
+
+<section id="craft">
+  <div class="sec-head">
+    <span class="eyebrow">How to ask</span>
+    <h2>Six habits for a good stakeholder session</h2>
+  </div>
+  <div class="craft">
+    <div><b>Ask for the last time</b><span class="bad">"How do approvals usually go?"</span><span class="ok">"Tell me about the last quote you rejected."</span></div>
+    <div><b>Don't sell the idea</b><span class="bad">"Would an AI assistant help you?"</span><span class="ok">"What did you do the last time a flag made no sense?"</span></div>
+    <div><b>Ask for the number they'd defend</b><span class="bad">"Should small deals auto-approve?"</span><span class="ok">"Below what ACV would you sign off without looking?"</span></div>
+    <div><b>Find the workaround</b>Ask what they do when the process is too slow. The workaround is the real process.</div>
+    <div><b>Leave silence</b>After an answer, wait three seconds. The second answer is usually the honest one.</div>
+    <div><b>Close with "what would change your mind?"</b>It turns an opinion into a test we can demo against later.</div>
+  </div>
+  <p class="muted" style="font-size:.88rem">Roles in the room: one asks, one writes down exact words, one watches for reactions and counts what the data already told us. Swap after each session.</p>
+</section>
+
+<footer class="page">Reinvention Driver Elite · Nexlara capstone · Companion to the Deal Approval Playbook. All data is synthetic; persona details marked as assumptions need validating in sessions.</footer>
+</div>
+
+<script>
+const P = [
+ {id:"lars",name:"Lars Brandt",role:"Senior Account Executive · Enterprise",kind:"Named stakeholder",tier:"Primary · maker",
+  stats:[["Tenure","8 years (assumed)"],["Location","Munich, DACH"],["Book","Enterprise accounts, mostly subscription renewals and upsells"],["Admin per deal","6.4 h (brief)"],["Other notes","Lives in Teams and Outlook between customer meetings; FBS on 81% of deals"]],
+  quote:"I find out what's wrong with my quote ten days after I could have fixed it.",
+  needs:["Know before submitting whether the quote will pass, and why.","Build the quote once from the offer, not re-type it into CPQ.","See where the deal is, who has it and when it will come back.","Change one line without starting approval again."],
+  pains:["Flags in jargon with no hint of the fix.","An AI unit appears at a price the customer never saw.","Rejections that say \"Please address the flagged items.\" or nothing at all.","Quarter-end rush, and the pull to get it approved on a call."],
+  engage:["Teams on the phone, in short bursts.","Through the deal itself, not another portal.","Proactive heads-up before the customer notices.","A few taps; a full answer only when asked."],
+  convs:[["Build it","Turn my Excel offer into a quote.","Quote prep agent reads the offer, maps SKUs via the Pricing App, prices against LEP, creates draft CPQ lines.","confirm"],
+         ["Pre-check","Will this pass?","Compliance and deal health agents run LEP, phasing, SSP, T&C and DHI checks; answer is pass, fix or needs an approver.","none"],
+         ["Rejected","Why was Q-1043 rejected?","Reads approval events and flag comments. If the approver gave no reason, asks them for one in structured form.","none"],
+         ["Fix","Fix the phasing.","Proposes a year-1 split ≥50%, writes to CPQ, re-routes only to approvers affected by the change.","confirm"],
+         ["Status","Where's my deal?","Reads the approval chain, the approver's out-of-office status and similar past deals for an estimate.","none"]],
+  side:{sys:"D365 CPQ and CRM, Excel offer template, Pricing App, Teams, Outlook, ServiceNow.",asks:"\"What does this flag mean?\", \"Where is my quote?\", \"Can I remove the AI unit?\", \"Why rejected?\", \"Do I have to resubmit for one line?\"",angle:"Highest volume, lowest patience. Pre-check and explain can be fully read-only; fixes need one confirm. This is the adoption test for the whole idea.",ev:"data: 49 of 85 quotes rejected · 40% of rejections have no reason · 45 auto-attached lines · median 1.8 resubmissions (brief)"}},
+ {id:"jonas",name:"Jonas",role:"First Approver · DACH market unit",kind:"Proto-persona",tier:"Primary · checker",
+  stats:[["Tenure","6 years (assumed)"],["Location","Frankfurt"],["Load","Every DACH deal lands here; 183 of 300 approval events are First Approver actions (data)"],["Other notes","Doesn't know most AEs personally; that changes how hard a deal is checked (brief)"]],
+  quote:"Half of what I reject is stuff a checklist should have caught.",
+  needs:["Only see deals that need judgement.","One screen: what's different from the norm, why, the risk.","On resubmission, see only what changed.","A defensible record of why each call was made."],
+  pains:["Rebuilding context from email threads and attachments.","Re-reviewing the whole deal after a one-line fix.","Quarter-end flood: 38% of deals close in the last 3 days (brief).","Being blamed for approved deals that go wrong later."],
+  engage:["Teams and an approval queue on the laptop.","Batched, not one ping per deal.","Morning queue, sorted by risk and age.","Never interrupted for something already within policy."],
+  convs:[["Queue","What needs me today?","Routing agent sorts open approvals by risk, value and age; lists what was auto-approved for awareness.","none"],
+         ["Context","What's unusual about this deal?","Builds a decision pack: deviations from policy and from similar past deals, AE rationale, flag history.","none"],
+         ["Delta","What changed since v2?","Diffs quote versions in CPQ and shows only changed lines and their effect.","none"],
+         ["Reject","Reject: discount over 35% needs a margin analysis.","Records a reason code and the exact fix, sends it to the AE. A rejection can't be saved without a reason.","decide"],
+         ["Away","I'm out next week.","Sets a delegate in the DoA chain and re-routes waiting deals; AEs are told.","confirm"]],
+  side:{sys:"D365 CPQ approvals, Outlook notifications, Teams, the DHI flag list.",asks:"\"Is this worth my time?\", \"What changed?\", \"Who else has seen this?\", \"Can someone cover my queue?\"",angle:"Biggest time sink is obvious errors. Remove them upstream and the approver's day shrinks to real exceptions. The decision always stays human.",ev:"data: mean 1.47 approver actions per version · 13 events while approver was out of office · 4 escalations to Board"}},
+ {id:"elif",name:"Elif",role:"Field Business Support specialist",kind:"Proto-persona",tier:"Enabler",
+  stats:[["Tenure","5 years (assumed)"],["Location","Frankfurt, supports DACH AEs"],["Load","Assigned to 97 of 120 opportunities (data)"],["Cost","€380 per quote today, €150 target (brief)"],["Other notes","Runs the offline Deal Modelling Tool for phasing"]],
+  quote:"I'm the human translator for the system's error messages.",
+  needs:["Stop explaining the same five flags every week.","Phasing simulation inside the quote, not in a side tool.","Time for the genuinely hard deals.","A future role that isn't \"replaced by AI\"."],
+  pains:["Every AE asks the same questions.","76 flags with no mitigation note recorded (data).","Know-how lives in heads and OneNote.","Worried automation cuts FBS out (brief)."],
+  engage:["Teams, shared channels with AEs.","A portfolio view across assigned deals.","Recognition for the rules they teach the system.","Early, as co-designers, not at go-live."],
+  convs:[["Portfolio","Which of my deals will bounce?","Runs the pre-check across every deal Elif supports; lists the ones that will fail and why.","none"],
+         ["Phasing","Model a 3-year ramp for Hansewerk.","Compliance agent simulates phasing in place of the DMT and shows the year-1 rule result.","none"],
+         ["Teach","Explain DHI-C-007 to Lars.","Deal health agent sends a plain-language explanation and the fix to the AE.","none"],
+         ["Rule","Make this fix a rule.","Drafts a new check and sends it to GCF for approval. Nothing goes live without the rule owner.","decide"]],
+  side:{sys:"D365 CPQ, Deal Modelling Tool, Pricing App, AskQ2C, Teams, OneNote.",asks:"\"Why does this flag fire?\", \"Run the phasing\", \"Which deals are mine?\", \"Who signs off this exception?\"",angle:"FBS knowledge becomes the rules the agents use. The role shifts from error-chasing to exceptions and coaching. Handle with care: this is the change-management story.",ev:"data: FBS assigned to 81% of opportunities · 104 Blocker flags of 174"}},
+ {id:"tom",name:"Tom",role:"Contract Renewal Executive",kind:"Proto-persona",tier:"Maker · renewals",
+  stats:[["Tenure","3 years (assumed)"],["Location","Amsterdam, Benelux and DACH"],["Book","48 renewal accounts, €52M ARR (data)"],["Other notes","Starts from a pre-loaded BOM with deprecated and sunset SKUs"]],
+  quote:"By the time I see a renewal is at risk, the customer has already decided.",
+  needs:["Know which renewals need attention this month.","A renewal quote that's clean on day one.","A price increase the customer will accept.","The same pre-check sellers get."],
+  pains:["7 high-risk renewals, €6.2M ARR, with no CRE engaged (data).","Deprecated and sunset SKUs in the old BOM.","Same approval chain as net-new deals.","Price rises on accounts with low adoption."],
+  engage:["Teams and weekly pipeline review.","A risk list, not a dashboard to hunt through.","Nudges 120 days before expiry.","The customer's usage story in two lines."],
+  convs:[["Focus","Which renewals need me this month?","Reads renewal risk, adoption, NPS and CRE engagement; ranks by ARR at risk.","none"],
+         ["Prep","Prep the renewal quote for Nordhafen.","Pre-loads the BOM, swaps deprecated SKUs for current ones, flags price changes, runs the pre-check.","confirm"],
+         ["Price","What increase can I hold?","Compares adoption and price change with similar accounts; flags low adoption plus a rise above 7%.","none"]],
+  side:{sys:"D365 CRM renewal opportunities, CPQ, ONE360, Pricing App.",asks:"\"Which accounts are at risk?\", \"Is this SKU still sellable?\", \"Why is my renewal stuck?\"",angle:"Same engine as the AE pre-check, pointed at renewals. This is our next-90-days expansion and the churn growth lever.",ev:"data: 8 high-risk renewals worth €6.4M · 9 accounts with adoption under 0.4 and price rise over 7%"}},
+ {id:"mia",name:"Mia Hoffmann",role:"Global Commercial Finance Manager · DACH",kind:"Named stakeholder",tier:"Governance · rule owner",
+  stats:[["Tenure","10 years (assumed)"],["Location","Frankfurt"],["Owns","DACH approval rules, CBP team, escalations"],["Other notes","Quarter-end fires and audit findings land on Mia (brief)"]],
+  quote:"I need every approval to be defensible, and I need it before quarter-end, not after.",
+  needs:["See the whole portfolio, not deal by deal.","Rules written once and applied the same way to every AE.","A safe line for auto-approval.","Offline approvals captured as records."],
+  pains:["Approval bypass at 3.4% of deals (brief).","13 waived and 22 accepted flags, reasons thin (data).","Outcomes depend on who knows whom.","The ML score no one trusts: 0.53 for approved and rejected alike (data)."],
+  engage:["A weekly report and an on-demand question.","Evidence, not adjectives.","Before a rule changes, not after.","Short, numbered summaries."],
+  convs:[["Stuck","Show deals waiting over 10 days with open blockers.","Reads CPQ approvals and DHI flags; lists deals with owner, age and the blocker.","none"],
+         ["Simulate","What would auto-approve at €150k ACV?","Routing agent replays past quotes against the proposed rule and shows what would have passed.","none"],
+         ["Capture","Log the CFO's verbal OK for Q-1077.","Creates an approval record with actor, time and rationale, linked to the quote. Flags it as offline.","confirm"],
+         ["Rule","Change the discount threshold to 30%.","Drafts the rule change and its effect on history; goes live only after Mia approves.","decide"]],
+  side:{sys:"D365 CPQ, approval reports, Excel, Teams, Outlook, the DoA framework.",asks:"\"Where are the bottlenecks?\", \"Who approved this offline?\", \"What's safe to auto-approve?\", \"This week's report\"",angle:"Mia sets the guardrails the agents follow. The threshold she would defend is the single most important input to our design.",ev:"data: 1 approved quote with an open or waived Blocker · 4 Board escalations · brief: 12% auto-approval today"}},
+ {id:"priya",name:"Priya Nair",role:"VP Commercial Finance",kind:"Named stakeholder",tier:"Governance · compliance",
+  stats:[["Tenure","12 years (assumed)"],["Location","Frankfurt, global remit"],["Owns","Margin, ASC 606, audit"],["Other notes","Subscription and consumption must go from 20% to 80% of revenue in 5 years (brief)"]],
+  quote:"A subscription deal that's quoted wrong is a revenue problem for three years, not one.",
+  needs:["Every quote ASC 606-ready at submission.","A published SSP for every sellable SKU.","Margin protected without slowing the field.","No audit surprises after close."],
+  pains:["17 overage and consumption lines with no SSP (data).","20 of 66 SKUs with no published SSP (data).","\"ASC 606-compliant at submission\" is not tracked today (benchmarks).","Process built for perpetual deals."],
+  engage:["Short exec summary with the risk in euros.","Monthly review, alerts for exceptions.","Through Mia for day-to-day.","Wants the rule, then the exception list."],
+  convs:[["Gaps","Which quotes in approval lack an SSP?","Compliance agent checks BOM lines against the SKU catalogue and ASC 606 rules.","none"],
+         ["Fix source","Which SKUs have no published SSP?","Lists SKUs and their owners; raises a request to each owner.","confirm"],
+         ["Rev view","Show the revenue schedule for this overage deal.","Builds an allocation view across performance obligations, with variable consideration noted.","none"]],
+  side:{sys:"D365 CPQ, SKU catalogue, finance reporting, audit evidence.",asks:"\"Are we compliant?\", \"Which deals carry revenue risk?\", \"Who waived this?\"",angle:"Compliance moves from approval time to quote time. Priya defines the checks; the agent applies them on every quote.",ev:"data: subscription quotes rejected about 60% vs perpetual 17% · consumption is 37% of BOM ACV"}},
+ {id:"sasha",name:"Sasha Lindqvist",role:"Chief Revenue Officer",kind:"Named stakeholder",tier:"Sponsor",
+  stats:[["Location","Stockholm and Frankfurt (assumed)"],["Target","€620M to €730M ARR, +18% (brief)"],["Pipeline","€161M across 120 opportunities, 40 sitting in Approval (data)"],["Other notes","Decides whether we get the next 90 days"]],
+  quote:"Tell me how much revenue is stuck and what it takes to free it.",
+  needs:["Approval speed as a number leadership can pull.","Shorter cycles at quarter-end.","A clear growth lever.","Confidence the field will use it."],
+  pains:["About €25M ARR lost to delay a year (brief).","No reliable view of where deals stall.","Quarter-end misses.","Tools that sellers ignore."],
+  engage:["Two numbers and a decision.","Board-style one-pager.","Fifteen minutes, not an hour.","A demo with a real deal."],
+  convs:[["Stuck","How much ARR is stuck in approval?","Sums ACV of deals in the Approval stage by age and blocker.","none"],
+         ["Quarter","Which deals miss the quarter if nothing changes?","Compares expected approval time with close dates.","none"],
+         ["Mix","Are we on track for subscription mix?","Reads licence model across pipeline and booked deals.","none"]],
+  side:{sys:"D365 CRM forecasting, board reporting.",asks:"\"What's stuck?\", \"What's the payback?\", \"What do you need from me?\"",angle:"Read-only questions over the same data. The real ask from Sasha is the decision to fund the next 90 days.",ev:"data: 13 quotes submitted and waiting, average 24 days in approval"}},
+ {id:"james",name:"James Kaur",role:"Head of CX Transformation",kind:"Named stakeholder",tier:"Change owner",
+  stats:[["Location","London (assumed)"],["Owns","How new ways of working land with the field"],["Tools in scope","Pricing App, DMT, ServiceNow, AskQ2C (brief)"],["Other notes","Counterpart to our Change Lead"]],
+  quote:"Sellers don't adopt tools. They adopt whatever saves them time on a Tuesday.",
+  needs:["Proof sellers use it without being told.","Fewer tools, one experience.","A fair story for FBS.","Champions in each market unit."],
+  pains:["Four side tools, each with its own login and help desk.","Past rollouts nobody used.","FBS anxiety about automation.","Seller experience ignored in design."],
+  engage:["Through stories from real sellers.","Early pilots, not big-bang launches.","Adoption numbers weekly.","Involve before deciding."],
+  convs:[["Adoption","Are sellers using it?","Reads assistant usage: who asks what, where they drop off, which fixes get confirmed.","none"],
+         ["Retire","Which side tools can we retire?","Compares Pricing App, DMT and AskQ2C use before and after the assistant.","none"],
+         ["Voice","What are sellers complaining about?","Groups feedback and declined suggestions into themes.","none"]],
+  side:{sys:"Microsoft 365, adoption analytics, the four side tools.",asks:"\"Is it landing?\", \"Who are the champions?\", \"What happens to FBS?\"",angle:"James decides whether the change lands. Show adoption signals, not features.",ev:"brief: AE time on admin 6.4 h → 2.5 h target · FBS cost €380 → €150"}}
+];
+
+const PAINS = [
+ ["Problems found only after submit","41 of 49 rejections were preventable before submit",{lars:3,jonas:3,elif:2,tom:2,mia:2,sasha:1}],
+ ["Flags with no explanation or fix","76 flags with no mitigation note",{lars:3,elif:3,jonas:1,tom:2}],
+ ["Rejections without a reason","40% of rejection events have a blank comment",{lars:3,elif:2,mia:2,tom:1}],
+ ["Re-keying Excel into CPQ","Offer built in Excel, every line typed again",{lars:3,elif:2,tom:2,james:1}],
+ ["Full re-approval for one change","Every change resets all checks",{lars:3,jonas:3,elif:1,tom:2}],
+ ["No status visibility","13 quotes waiting, average 24 days",{lars:3,tom:2,sasha:2,mia:1}],
+ ["ASC 606 / SSP gaps","17 overage and consumption lines with no SSP",{priya:3,mia:2,lars:2,jonas:2}],
+ ["Offline approvals and bypass","3.4% bypass rate, no record",{mia:3,priya:3,jonas:1,sasha:1}],
+ ["Quarter-end crunch","38% of deals in final 3 days",{jonas:3,mia:3,sasha:3,lars:2}],
+ ["Too many side tools","Pricing App, DMT, ServiceNow, AskQ2C",{lars:2,elif:3,james:3}],
+ ["At-risk renewals unseen","7 high-risk renewals, €6.2M, no CRE engaged",{tom:3,sasha:2,mia:1}]
+];
+
+const Q = [
+ {who:"Mia Hoffmann",role:"GCF Manager, DACH",slot:"Free session 1",why:"Mia owns the rules the routing agent follows. Her answers set the auto-approval line, which DoA tiers stay, and how offline approvals get captured.",
+  ask:[["Walk us through the last deal you'd have approved without looking. What made it safe?","the auto-approval criteria, in Mia's words"],
+       ["Below what ACV and risk would you sign off zero-touch approval today, and what would have to be logged for you to defend it in an audit?","the threshold and the audit record design"],
+       ["When a deal is approved offline, say on a call with the MU CFO, what happens next and who records it?","how we capture bypasses; may release approval_bypass_log.csv"],
+       ["Which DoA tiers are written policy, and which are habit?","which approvals we can remove and which we must keep"],
+       ["When an approver rejects with no comment, what are they usually thinking?","the reason codes we force at rejection"]],
+  no:"Rejection reason counts, flag frequency, how many quotes were rejected, approver actions per version. All in quote_header, dhi_flags and approval_events.",
+  demo:"Show the decision pack and a replay of history at Mia's threshold. Ask: \"Which of these would you not let through, and why?\"",
+  unlock:"Ask about offline approvals and bypass documentation. The brief says approval_bypass_log.csv is released if the right questions are asked."},
+ {who:"Lars Brandt",role:"Senior AE, Enterprise",slot:"Free session 2",why:"Lars is the user. If Lars wouldn't use the assistant without being told, nothing else matters. His answers set the channel, the tone and when the agent may act on its own.",
+  ask:[["Tell us about your last rejected quote, from the Excel offer to the rejection email.","which step hurts most; our demo story"],
+       ["Where do you actually work between customer meetings: Teams, Outlook, CPQ, your phone?","front-stage channel"],
+       ["When a tool offers to fix something on your quote, when would you let it go ahead, and when would you want to check first?","the confirm rules"],
+       ["When do you go around the process, and what would make you stop?","why bypass happens; what the fast route must beat"],
+       ["How does approval timing affect your commission or quota credit?","incentive risk; may release seller_quota_and_compensation.csv"]],
+  no:"How long approval takes, how often quotes are rejected, how many lines are auto-attached. Ask Lars how it feels and what he does, not the numbers.",
+  demo:"Run Lars's own rejected quote through the assistant on a phone. Ask: \"Would you have submitted after seeing this? What would you ignore?\"",
+  unlock:"The commission question can release the compensation file, which tells us whether quarter-end behaviour is driven by pay."},
+ {who:"Priya Nair",role:"VP Commercial Finance",slot:"Free session 3",why:"Priya defines what compliant means. Her answers become the compliance agent's checks, and the list of things an agent must never approve.",
+  ask:[["What does \"ASC 606-compliant at submission\" mean to you, as checks we could run?","the compliance agent's checklist"],
+       ["Who owns publishing an SSP for a new SKU, and why are 20 of 66 still missing?","whether we block, warn or route on a missing SSP"],
+       ["For Subscription+Overage and Consumption deals, what must be on the quote for you to recognise revenue with confidence?","fields the quote prep agent must capture"],
+       ["Which risks would you never let an agent approve, whatever the value?","hard guardrails"]],
+  no:"Which SKUs lack an SSP, the licence mix of quotes, ACV share by licence model. All in sku_catalogue and bom_line_items.",
+  demo:"Show the compliance check catching the SSP gap on a live quote. Ask: \"Is this the right check? What's missing?\"",
+  unlock:"If Priya mentions margin floors by segment, ask whether there is a written policy we can encode."},
+ {who:"Sasha Lindqvist",role:"Chief Revenue Officer",slot:"Demo only",why:"Sasha's answers rarely change the design on the day, but they decide whether we get funded. Show something first.",
+  ask:[["If we could move only one number in 90 days, which would you back?","which KPI leads the pitch"],
+       ["Which growth lever matters most this year: net new, expansion or renewal churn?","the growth story"],
+       ["How is seller pay tied to booking date, and would faster approval change quarter-end behaviour?","compensation risk; the compensation file"],
+       ["What would make you fund the next 90 days?","the close of our pitch"]],
+  no:"ARR target, current KPIs, pipeline size. All in the brief and opportunity_pipeline.",
+  demo:"Show ARR stuck in approval and the replay result (first pass 33% to 82%). Ask: \"Is this the number you'd take to the board?\"",
+  unlock:"Commission timing is our most likely route to the compensation file."},
+ {who:"James Kaur",role:"Head of CX Transformation",slot:"Demo only",why:"James owns whether the change lands with the field. Show the seller journey and the FBS story, then ask.",
+  ask:[["What happened the last time a new tool rolled out to sellers?","rollout traps to avoid"],
+       ["Who are the sellers others copy? Could they be our first users?","early adopters and champions"],
+       ["How do FBS feel about automation, and what role would they want?","the FBS transition plan"],
+       ["Which side tools have owners who will push back on retiring them?","sequence for tool consolidation"]],
+  no:"Which tools exist and what each does. Listed in the brief's technology section.",
+  demo:"Show Lars's journey in the assistant next to today's. Ask: \"What would stop a seller using this on day one?\"",
+  unlock:"Ask for adoption data from the last rollout if it exists."}
+];
+
+// q: [Q1..Q8]; v: verdict; ask: [who, question]; sug: our suggestion; ev: evidence
+const STEPS = [
+ {g:"Net-new deal flow",n:"1",t:"Opportunity creation",who:"AE · D365 CRM",
+  today:"AE pre-qualifies and creates the opportunity in CRM by hand, often after the first conversations have happened.",
+  q:["One deal record that everything after it hangs off, so nothing is typed twice.",
+     "CRM entry is manual; the early facts live in email, Teams and meeting notes.",
+     "\"Someone has to type it in.\" The assistant can draft the opportunity from the conversation that already happened.",
+     "Draft opportunity from Outlook and Teams context; account history from ONE360.",
+     "Qualification: is this a real deal, worth the AE's time?",
+     "Setting forecast category or committing pipeline without the AE.",
+     "Same step, same person, faster typing: yes on all three if we only auto-fill CRM fields. Pass if the record becomes the single deal record carried into the quote.",
+     "Opportunity drafted from the conversation; AE confirms; one deal ID used by CRM, CPQ and ONE360."],
+  v:"automate",ask:["Lars","How long after the first customer call does the opportunity appear in CRM, and what gets lost in between?"],
+  sug:"Fix customer IDs across systems first (one of our ten data recommendations). Without it the single deal record isn't real.",ev:"data: renewals join to pipeline only by account name"},
+ {g:"Net-new deal flow",n:"2",t:"Pricing indication in Excel",who:"AE · Excel template · Pricing App",
+  today:"AE builds a non-binding offer in a custom Excel template, using Pricing App rates, and sends it within about 24 hours. CPQ is not involved yet.",
+  q:["The customer gets a credible price fast, and that price survives approval later.",
+     "CPQ needs header fields that aren't known yet, so sellers go round it; the Pricing App is a separate lookup.",
+     "\"CPQ can't do an early, rough quote.\" A draft quote can exist from minute one and be pre-checked live.",
+     "Quote preparation agent; live LEP and policy pre-check on the offer itself.",
+     "Commercial strategy: which bundle and which discount to lead with.",
+     "Sending any price to a customer without the AE.",
+     "Auto-copying Excel into CPQ keeps two builds: horseless carriage. Pass only if the offer and the quote are one object.",
+     "The offer is a draft CPQ quote, pre-checked before it leaves. The customer still gets an Excel or PDF if they want one, generated from CPQ."],
+  v:"remove",ask:["Lars","Why Excel: speed, flexibility, or because customers expect that format?"],
+  sug:"If the answer is format, generate the Excel from CPQ. If it's speed, the pre-checked draft is the fix. Either way the re-keying goes.",ev:"brief: transcription errors are common; 14 BOM lines below LEP (data)"},
+ {g:"Net-new deal flow",n:"3",t:"Quote creation and header",who:"AE · D365 CPQ",
+  today:"AE creates a CPQ quote on the opportunity. Contract dates, close date, currency and channel are mandatory, though some aren't known yet.",
+  q:["A quote that matches what was offered, attached to the right deal.",
+     "Mandatory fields at creation; the form assumes everything is known up front.",
+     "\"All fields required now.\" Fields can be defaulted from the opportunity and account, and required only when they matter.",
+     "Infer header fields from CRM and ONE360; flag the ones still unknown.",
+     "Confirming dates and currency with the customer.",
+     "Changing contract dates on an approved quote without the AE.",
+     "Auto-filling the same form is a carriage; changing when a field is required is the redesign.",
+     "Progressive completeness: the quote grows with the deal, and only submit needs every field."],
+  v:"redesign",ask:["Mia","Which header fields actually change an approval decision, and which are only needed for the contract?"],
+  sug:"Ask Mia rather than guess; the answer tells us which fields the pre-check must block on.",ev:"data: DATA_ERROR is the top rejection reason, 11 of 49"},
+ {g:"Net-new deal flow",n:"4",t:"BOM configuration, LEP and auto-attached AI units",who:"AE · CPQ · ServiceNow",
+  today:"AE types SKUs from Excel one line at a time. Prices are checked against LEP. CPQ auto-attaches AI capacity units; removing one needs a separate ServiceNow ticket.",
+  q:["The right products, at a compliant price, matching what the customer agreed.",
+     "Manual transcription; LEP shown only as an error at submit; auto-attach rule in CPQ; removal process outside CPQ.",
+     "\"LEP can only be checked at submit\" and \"removal needs a ticket\". Both are tool limits, not rules.",
+     "Live LEP while pricing; AI unit shown as a suggestion with keep or remove and the customer's reason captured.",
+     "Whether to go below LEP and escalate.",
+     "Pricing below LEP without escalation; adding chargeable lines to a customer order form.",
+     "A faster ServiceNow ticket is a carriage. Making the AI unit an explained, opt-in suggestion is not.",
+     "BOM built from the offer, price floor visible as you type, AI unit proposed with a reason, never silently added."],
+  v:"redesign",ask:["Priya","Why are AI capacity units auto-attached: a revenue target, an entitlement rule, or a compliance need?"],
+  sug:"This answer decides whether the AI unit can become opt-in. Worth a free-session question because it changes the design.",ev:"data: 45 auto-attached lines, 7 removal requests · DHI-C-003 is the most common flag (38)"},
+ {g:"Net-new deal flow",n:"5",t:"Phasing",who:"AE · FBS · Deal Modelling Tool",
+  today:"For multi-year ramps the AE sets how ACV spreads across years. Year-1 must be at least 50% of total. Done by hand; FBS uses the offline DMT for complex deals.",
+  q:["A ramp the customer accepts that also meets the Year-1 rule.",
+     "The DMT is offline with no CPQ link; the rule is checked late.",
+     "\"Simulation needs a separate tool.\" The check and the simulation can run inside the quote.",
+     "Compliance agent simulates phasing and proposes a compliant split.",
+     "Negotiating the ramp with the customer.",
+     "Changing a customer's payment profile without the AE's confirm.",
+     "Integrating the DMT into CPQ is a carriage. A rule-aware phasing proposal in the quote is the redesign.",
+     "Phasing proposed in the quote, rule shown live, AE confirms. The DMT retires."],
+  v:"absorb",ask:["Mia","Is the 50% Year-1 rule about revenue recognition, cash or forecast, and does it still make sense for subscription deals?"],
+  sug:"If the rule exists for perpetual-era reasons, recommend reviewing it for subscriptions rather than just enforcing it faster.",ev:"data: DHI-C-002 raised 22 times · 7 rejections for PHASING_NONCOMPLIANT"},
+ {g:"Net-new deal flow",n:"6",t:"Terms and conditions, MCCA",who:"AE · Legal · approvers",
+  today:"Corporate deals use standard MCCA terms, largely automated. Enterprise T&Cs are negotiated field by field and can pull in dozens of extra approvers.",
+  q:["Contract terms that are legally safe and acceptable to the customer.",
+     "Field-by-field negotiation; every deviation triggers more approvers in sequence.",
+     "\"Any deviation needs the whole chain.\" A clause library with pre-approved fallbacks can clear most deviations.",
+     "Clause comparison against standard and fallback positions; route only the clause to Legal, in parallel.",
+     "Legal's judgement on genuinely new terms.",
+     "Accepting a non-standard legal term.",
+     "Faster routing of the same chain is a carriage. Pre-approved fallbacks change the shape.",
+     "Standard and fallback clauses pass without approval; only real deviations go to Legal, in parallel with commercial approval."],
+  v:"redesign",ask:["Priya","Which clauses have pre-approved fallback positions today, and who owns that list?"],
+  sug:"Keep this out of the day-one prototype; show it on the roadmap. It needs Legal, who aren't in our stakeholder set.",ev:"data: 8 MISSING_MCCA and 6 NONSTANDARD_TC rejections · 10 quotes on custom T&Cs"},
+ {g:"Net-new deal flow",n:"7",t:"Error handling and DHI flags",who:"AE · FBS · ServiceNow",
+  today:"CPQ raises errors and DHI flags throughout. Messages are verbose and rarely say how to fix anything. AEs ask colleagues or raise tickets. Every rejection resets downstream checks.",
+  q:["The AE knows what is wrong, why, and how to fix it, before submitting.",
+     "Flags written for the rule engine, not for people; FBS acts as translator.",
+     "\"Only an expert can read a flag.\" A language model can explain a flag against the specific BOM line or clause.",
+     "Deal health agent: plain-language explanation, the line responsible, the fix, one-tap apply.",
+     "Deciding to accept a Warning with a rationale.",
+     "Waiving a Blocker.",
+     "Rewording the error messages is a carriage. Preventing the error and proposing the fix is the redesign.",
+     "Flags explain themselves and carry a fix; most are resolved before anyone submits; resolutions are logged."],
+  v:"automate",ask:["Lars","Which three flags cost you the most time, and what do you do when you see them?"],
+  sug:"Use Lars's top three as the demo flags. They will match the data (C-003, C-005, C-002) or tell us something new.",ev:"data: 174 flags, 104 Blockers · 76 flags with no mitigation note"},
+ {g:"Net-new deal flow",n:"8",t:"Approval submission",who:"AE · FBS",
+  today:"AE, sometimes with FBS, writes a submission narrative, comments on flagged items and submits. The approver gets an email.",
+  q:["The approver gets exactly what they need to decide.",
+     "Free-text narrative written from scratch; email as the hand-off.",
+     "\"The AE must write the case by hand.\" The deal data can draft it.",
+     "Decision pack generated from the quote, flags, rationale and similar past deals.",
+     "The AE's business case: why this deal is worth it for Nexlara.",
+     "Submitting on the AE's behalf.",
+     "An auto-written narrative into the same email is a carriage. A pre-checked deal where submit is a confirmation is the redesign.",
+     "Submit means \"I confirm this pre-checked deal\". The pack is built automatically; the AE adds only the why."],
+  v:"automate",ask:["Mia","What do you look for first in a submission narrative, and what do you skip?"],
+  sug:"Design the decision pack around Mia's answer, not around the old narrative template.",ev:"data: 5 rejections for MISSING_JUSTIFICATION"},
+ {g:"Net-new deal flow",n:"9",t:"Approval, the black box",who:"First Approver · Super Approver · MU CFO · Board",
+  today:"Approvers comment, ask for changes or reject without explanation. Decisions are shaped by whether they know the AE. No in-system channel; email and Teams.",
+  q:["A fast, fair and defensible decision on the deals that need one.",
+     "DoA tiers in sequence; every deal reviewed; status invisible; approver out-of-office ignored.",
+     "\"Every deal needs a human look\" and \"status can't be seen\". Low-risk, in-policy deals can approve themselves; status can be live.",
+     "Routing agent: risk-based routing, auto-approval within policy, parallel tiers, delegation when out of office, live status.",
+     "Judgement on exceptions; every DoA approval above threshold (non-negotiable in the brief).",
+     "Any approval above DoA thresholds; any bypass.",
+     "Faster notifications on the same queue is a carriage, and so is a better ML score on it.",
+     "Approval becomes an exception, not a queue. In-policy deals clear in minutes and are logged; approvers see only exceptions."],
+  v:"redesign",ask:["Mia","Below what ACV and risk would you sign off zero-touch approval, and what must be logged for an audit?"],
+  sug:"This is the single most important number for the design. Spend free session 1 on it.",ev:"brief: 12% auto-approval · data: 13 events while approver was out of office"},
+ {g:"Net-new deal flow",n:"10",t:"Rejection and resubmission",who:"AE · approvers",
+  today:"AE reads comments, adjusts and resubmits. All checks, including GTS, revenue recognition and compliance, restart from zero. Median 1.8 cycles.",
+  q:["The deal is fixed once and passes.",
+     "Reasons optional; any change resets every check and every approver.",
+     "\"Any change restarts everything.\" With change tracking, only affected checks and approvers need to see it again.",
+     "Mandatory structured reason plus required fix; delta re-approval routed by what changed.",
+     "The approver deciding whether a change is material.",
+     "Deciding a change is immaterial for a deal under DoA, on the approver's behalf.",
+     "A faster resubmit button is a carriage. A rejection that can't be saved without a reason, and re-approval only of the change, is not.",
+     "No rejection without a reason and a fix; re-approve only what changed; the same reason never hits the same AE twice."],
+  v:"redesign",ask:["Mia","Which changes would you call material, and which could pass without you seeing them again?"],
+  sug:"Turn Mia's list into the delta rules. Keep \"material\" with the approver where the list is unclear.",ev:"data: 40% of rejection events have no comment · 37 resubmission events"},
+ {g:"Net-new deal flow",n:"11",t:"Contract and close",who:"AE · customer · DocuSign",
+  today:"AE generates the contract from CPQ, sends it by email or DocuSign, negotiates remaining points and books the deal. Any change to the signed contract triggers full re-approval.",
+  q:["A signed contract that matches what was approved, booked in the right period.",
+     "Approval is of a single point, so any negotiation after it means starting again.",
+     "\"Approval is of one exact quote.\" Approvers could approve an envelope: a price and term range.",
+     "Compare the negotiated contract against the approved envelope; route only what falls outside.",
+     "Final negotiation and signature.",
+     "Sending or signing a contract.",
+     "Faster re-approval of every contract change is a carriage. An approved envelope is the redesign.",
+     "Approval of an envelope; changes inside it need no re-approval; changes outside it go only to the right tier."],
+  v:"redesign",ask:["Priya","Could an approver approve a price and term range rather than a single quote? What would audit need?"],
+  sug:"Roadmap item for the next 90 days. Mention it in the pitch; don't build it today.",ev:"brief: any change to signed contract triggers full re-approval"},
+ {g:"Renewals",n:"R",t:"Renewals",who:"CRE · BEP · CPQ",
+  today:"Renewal opportunity auto-created at booking, sometimes years ahead. A BEP assigns a CRE by size and risk. Pre-loaded BOM must be checked for deprecated SKUs and price changes. Same approval chain as net-new.",
+  q:["The customer renews, at a price they accept and Nexlara can defend.",
+     "CRE assignment by size, not by risk signals; old BOM; net-new approval chain.",
+     "\"Renewals need the same chain as new deals.\" Like-for-like renewals within policy can follow a lighter path.",
+     "Risk ranking from adoption, NPS and price change; BOM refresh; renewal-specific routing.",
+     "The customer relationship and the negotiation.",
+     "A price rise on an at-risk account without the CRE.",
+     "A renewal dashboard on top of the same process is a carriage. Risk-led engagement plus a lighter approval path is not.",
+     "At-risk renewals surface 120 days out; the renewal quote starts clean; like-for-like renewals approve by policy."],
+  v:"redesign",ask:["Sasha","Is renewal churn the growth lever you'd back first, or net new?"],
+  sug:"Next-90-days scope. The same pre-check engine works; we show it on the roadmap with the €6.2M figure.",ev:"data: 7 high-risk renewals, €6.2M ARR, no CRE engaged · brief: 4.1% churn"},
+ {g:"Across every step",n:"X1",t:"Offline approvals and bypasses",who:"AE · MU CFO · GCF",
+  today:"Some deals are approved by phone, email or a verbal CFO OK, with no record in CPQ.",
+  q:["Speed under pressure, with someone accountable for the decision.",
+     "The official route is slower than a phone call.",
+     "\"Recording a decision takes effort.\" It can take one message.",
+     "Capture a verbal approval in chat as a record with actor, time and rationale, confirmed by the approver.",
+     "The CFO's judgement.",
+     "Recording an approval without the approver confirming it.",
+     "A stricter bypass policy keeps the old incentive. Making the compliant route the fastest route removes it.",
+     "The compliant route is the fast route; offline OKs are captured in seconds and are visible in reporting."],
+  v:"redesign",ask:["Mia","When a deal is approved offline, what happens next, and who records it?"],
+  sug:"Ask this in free session 1. The brief says the bypass log is released if the right questions are asked.",ev:"brief: 3.4% bypass rate · DHI-AB-001 raised 5 times (data)"},
+ {g:"Across every step",n:"X2",t:"Quarter-end congestion",who:"Approvers · AEs · GCF",
+  today:"Approval volume spikes in the last three days of each quarter; turnaround collapses; some deals miss the quarter.",
+  q:["Deals close in the quarter they were won.",
+     "Approver capacity is fixed; deals arrive unready and late.",
+     "\"Every deal needs approver time.\" Pre-checked, in-policy deals don't.",
+     "Earlier pre-check, auto-approval, approver-load forecast, delegation.",
+     "Prioritising which exceptions to review first.",
+     "Pushing a deal through to make the quarter.",
+     "Adding temporary approvers at quarter-end is a carriage.",
+     "Deals are ready earlier, routine ones clear themselves, approvers spend quarter-end on the few real exceptions."],
+  v:"redesign",ask:["Sasha","How is seller pay tied to booking date, and does that create the quarter-end rush?"],
+  sug:"May release the compensation file. If pay drives the rush, flag it; the brief says not to assume comp changes away.",ev:"brief: 38% of deals close in the final 3 days"},
+ {g:"Across every step",n:"X3",t:"Licence transition and ASC 606",who:"AE · Commercial Finance",
+  today:"80% of revenue is perpetual; target is 80% subscription and consumption in five years. CPQ doesn't validate ASC 606 at quoting.",
+  q:["Revenue recognised correctly on the models Nexlara is moving to.",
+     "A process built for perpetual deals, where revenue lands at signature.",
+     "\"Compliance is checked after the fact.\" It can be checked while the quote is built.",
+     "Compliance agent: SSP present, performance obligations, variable consideration noted.",
+     "Setting SSPs; revenue judgements on unusual structures.",
+     "Setting an SSP or recognising revenue.",
+     "A faster version of the perpetual flow is a carriage, and the brief says the Board won't back it.",
+     "Subscription is the default path; ASC 606 checks run at quote time; missing SSPs are fixed at the source."],
+  v:"redesign",ask:["Priya","What does \"ASC 606-compliant at submission\" mean, as checks we could run?"],
+  sug:"Free session 3. This defines the compliance agent's checklist.",ev:"data: subscription quotes rejected ~60% vs perpetual 17% · 20 of 66 SKUs have no SSP"},
+ {g:"Across every step",n:"X4",t:"The ML approval score",who:"Data science · AE",
+  today:"An ML score predicts first-pass approval, shown at submit, rarely acted on.",
+  q:["The AE knows before submitting whether the deal will pass and what to change.",
+     "A black-box score; no approver context or out-of-office; shown too late.",
+     "\"We need to predict approval.\" If 41 of 49 rejections are rule-based, we can check them instead of predicting them.",
+     "Deterministic pre-check with explanations; ML only for the judgement-based remainder.",
+     "Interpreting a borderline case.",
+     "Auto-approving on a score alone.",
+     "Retraining a better score on the same screen is the classic carriage.",
+     "Rules check and explain; a prediction appears only where rules can't decide, and always says why."],
+  v:"remove",ask:["Mia","Has anyone acted on the ML score? If it disappeared tomorrow, who would notice?"],
+  sug:"Recommend re-validating or retiring it. Our replay needs no ML to reach 82% first pass.",ev:"data: score averages 0.53 for approved and rejected quotes alike"},
+ {g:"Across every step",n:"X5",t:"Side tools: Pricing App, DMT, ServiceNow, AskQ2C",who:"AE · FBS · tool owners",
+  today:"Four tools grew up separately, each with its own login and help desk, and outputs are re-keyed into CPQ.",
+  q:["Sellers get prices, phasing, fixes and policy answers where they work.",
+     "Each tool solved one pain point in isolation; no integration with CPQ.",
+     "\"Each answer needs its own tool.\" One assistant can reach the same data.",
+     "Absorb into the assistant: pricing lookup, phasing simulation, error fixes, policy Q&A.",
+     "Tool owners deciding the retirement sequence.",
+     "Switching off a tool before its replacement is proven.",
+     "Embedding all four tools in a CPQ tab is a carriage.",
+     "One conversation reaches the data behind the tools; DMT and AskQ2C retire first, Pricing App becomes a data source."],
+  v:"absorb",ask:["James","Which tools have owners who will push back on retirement, and what did they need from the last change?"],
+  sug:"Show a retirement sequence in the change plan, not a big-bang switch-off.",ev:"brief: section 9 note on supporting tools"}
+];
+const VL={remove:"Remove",absorb:"Absorb",automate:"Automate",redesign:"Redesign",human:"Keep human"};
+const QH=["Q1 Real outcome","Q2 Constraints","Q3 Evaporated","Q4 Capabilities","Q5 Stays human","Q6 Never fully automate","Q7 Horseless carriage?","Q8 New shape"];
+document.getElementById("stepOverview").innerHTML="<thead><tr><th>Step</th><th>Verdict</th><th>Real outcome</th><th>New shape</th><th>Ask</th></tr></thead><tbody>"+
+ STEPS.map(s=>`<tr><td><a href="#s-${s.n}">${esc(s.n)} · ${esc(s.t)}</a></td><td><span class="verdict v-${s.v}">${VL[s.v]}</span></td><td>${esc(s.q[0])}</td><td>${esc(s.q[7])}</td><td>${esc(s.ask[0])}</td></tr>`).join("")+"</tbody>";
+let lastG="";
+document.getElementById("stepCards").innerHTML=STEPS.map(s=>{
+ const g=s.g!==lastG?`<div class="grp">${esc(s.g)}</div>`:"";lastG=s.g;
+ return g+`<article class="stepcard" id="s-${s.n}">
+  <header><span class="no">STEP ${esc(s.n)}</span><h3>${esc(s.t)}</h3><span class="muted" style="font-size:.82rem">${esc(s.who)}</span><span class="verdict v-${s.v}">${VL[s.v]}</span></header>
+  <p class="today" style="max-width:none"><b>Today:</b> ${esc(s.today)}</p>
+  <div class="eight">${s.q.map((x,i)=>`<div class="q${i+1}"><span class="qh">${QH[i]}</span>${esc(x)}</div>`).join("")}</div>
+  <footer><div><b class="l">Question to ask · ${esc(s.ask[0])}</b>${esc(s.ask[1])}</div><div><b class="l">Our suggestion</b>${esc(s.sug)}<div class="evid">${esc(s.ev)}</div></div></footer>
+ </article>`}).join("");
+
+const cpLabel={none:"Read only",confirm:"Confirm",decide:"Person decides"};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const li=a=>"<ul>"+a.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
+
+document.getElementById("pchips").innerHTML=P.map(p=>`<a href="#p-${p.id}">${esc(p.name)}<i>${esc(p.tier)}</i></a>`).join("");
+document.getElementById("pstack").innerHTML=P.map(p=>`
+<article class="persona" id="p-${p.id}">
+  <div class="stats">
+    <span class="role">${esc(p.tier)}</span>
+    <h3>${esc(p.name)}</h3>
+    <span class="muted" style="font-size:.85rem">${esc(p.role)}</span>
+    <span class="kind">${esc(p.kind)}</span>
+    <dl>${p.stats.map(s=>`<div><dt>${esc(s[0])}:</dt> <dd>${esc(s[1])}</dd></div>`).join("")}</dl>
+    <p class="quote">“${esc(p.quote)}”</p>
+  </div>
+  <div class="quads">
+    <div class="quad"><h4>My needs, wants and goals</h4>${li(p.needs)}</div>
+    <div class="quad pain"><h4>My top frustrations</h4>${li(p.pains)}</div>
+    <div class="quad"><h4>When engaging me</h4>${li(p.engage)}</div>
+    <div class="quad conv"><h4>Conversations that would help</h4>
+      <div class="convs">
+        <div class="conv-row head"><span>${esc(p.name.split(" ")[0])} says</span><span>What happens in the background</span><span>Checkpoint</span></div>
+        ${p.convs.map(c=>`<div class="conv-row"><span class="say"><b>${esc(c[0])}:</b> “${esc(c[1])}”</span><span>${esc(c[2])}</span><span><span class="cp ${c[3]}">${cpLabel[c[3]]}</span></span></div>`).join("")}
+      </div>
+    </div>
+  </div>
+  <aside class="side">
+    <h4>${esc(p.name)}, at a glance</h4>
+    <p><span class="k">Systems:</span> ${esc(p.side.sys)}</p>
+    <p><span class="k">Top asks:</span> ${esc(p.side.asks)}</p>
+    <p><span class="k">Automation angle:</span> ${esc(p.side.angle)}</p>
+    <p class="ev">${esc(p.side.ev)}</p>
+  </aside>
+</article>`).join("");
+
+const ids=P.map(p=>p.id);
+document.getElementById("painTable").innerHTML=
+ "<thead><tr><th>Pain</th><th>Evidence</th>"+P.map(p=>`<th>${esc(p.name.split(" ")[0])}</th>`).join("")+"</tr></thead><tbody>"+
+ PAINS.map(r=>"<tr><td><b>"+esc(r[0])+"</b></td><td class='muted'>"+esc(r[1])+"</td>"+ids.map(id=>`<td class="dots" aria-label="${r[2][id]||0} of 3">${"●".repeat(r[2][id]||0)}</td>`).join("")+"</tr>").join("")+"</tbody>";
+
+document.getElementById("qb").innerHTML=Q.map(q=>`
+<article class="qcard">
+  <header><span class="eyebrow">${esc(q.slot)}</span><h3>${esc(q.who)}</h3><span class="r">${esc(q.role)}</span></header>
+  <p class="why">${esc(q.why)}</p>
+  <div class="qgrid">
+    <div><div class="sub">Ask</div><ol class="qlist">${q.ask.map(a=>`<li><span><span class="q">${esc(a[0])}</span><span class="ch"><b>Changes:</b> ${esc(a[1])}</span></span></li>`).join("")}</ol></div>
+    <div class="boxlist">
+      <div class="mini demo"><b class="l">Show, then ask</b>${esc(q.demo)}</div>
+      <div class="mini unlock"><b class="l">Listen for</b>${esc(q.unlock)}</div>
+      <div class="mini no"><b class="l">Don't spend a session on</b>${esc(q.no)}</div>
+    </div>
+  </div>
+</article>`).join("");
+</script>
