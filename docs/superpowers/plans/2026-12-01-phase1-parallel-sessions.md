@@ -1,6 +1,6 @@
 # Phase 1 build: parallel sessions, dependency map and prompts
 
-> **SUPERSEDED (1 Dec 2026).** This plan was written for a local build. The spec is now Foundry-first (see the spec sections 10 and 11, and `CLAUDE.md`). Do not execute this plan. Use `docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md` instead.
+> **SUPERSEDED (1 Dec 2026).** This plan was written for a local build. The spec is now Foundry-first (see the spec sections 10 and 11, and `CLAUDE.md`). Do not execute this plan. Use `docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md` instead, with the session prompts in `docs/superpowers/plans/2026-12-01-phase1-foundry-sessions.md`.
 
 **Plan being executed:** `docs/superpowers/plans/2026-12-01-deal-assistant-phase1.md` (14 tasks, full code in the plan)
 **Spec:** `docs/superpowers/specs/2026-12-01-deal-assistant-design.md`
