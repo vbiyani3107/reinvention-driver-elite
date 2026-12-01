@@ -9,8 +9,11 @@ from ..agents_fallback import capture
 from ..agents_fallback.fixes import OWNER
 from ..guardrails import (GuardrailError, assert_auto_approve_allowed, assert_can_read, assert_can_write,
                           assert_opp_owner, assert_owner, new_token)
+from ..mocks.d365 import D365Faults
 from ..rules.ruleset import RULESET
-from .errors import WorkflowError
+from ..store.meetings import MeetingStore
+from .errors import SaveFailed, WorkflowError
+from .meeting_capture import MeetingCapture
 
 READY, FIX_NEEDED, NEEDS_APPROVAL = "Ready", "Fix needed", "Needs approval"
 CHECKERS = ("configuration", "deal_checker")  # independent, so their Foundry calls run in parallel (spec 4.2)
@@ -34,6 +37,9 @@ class WorkflowEngine:
     def __init__(self, store, gateway, audit, bus, directory, settings):
         self.store, self.gateway, self.audit = store, gateway, audit
         self.bus, self.directory, self.settings = bus, directory, settings
+        self.meetings = MeetingStore(store.conn)
+        self.d365 = D365Faults()
+        self.capture = MeetingCapture(self, self.meetings, self.d365)
 
     # ---- shared ----------------------------------------------------------
     def _check(self, quote_id: str, only: Optional[List[str]] = None) -> List[dict]:
@@ -142,7 +148,7 @@ class WorkflowEngine:
                 reason: Optional[str] = None, channel: str = "gui") -> dict:
         row = self._run_row(run_id)
         self._writer(user_id, "W2", row["quote_id"] if row else None, channel)
-        if row is None or row["status"] != "awaiting_confirm":
+        if row is None or row["workflow"] != "W2" or row["status"] != "awaiting_confirm":
             raise WorkflowError("This confirmation has expired. Ask me again.")
         if row["user_id"] != user_id or row["token"] != token:
             self.audit.record(actor=user_id, on_behalf_of=row["user_id"], channel=channel, workflow="W2",
@@ -285,20 +291,47 @@ class WorkflowEngine:
         self._writer(user_id, "W3", None, channel)
         try:
             offer = capture.parse_offer(content)
-            assert_opp_owner(self.store, user_id, offer["opp_id"])
-            quote_id = self.gateway.invoke("capture", {"offer": offer})["quote_id"]
         except capture.OfferError as e:
             raise WorkflowError(str(e))
+        assert_opp_owner(self.store, user_id, offer["opp_id"])
+        try:
+            with self.store.atomic():
+                quote_id = self.gateway.invoke("capture", {"offer": offer})["quote_id"]
+                self.d365.check()
+        except capture.OfferError as e:
+            raise WorkflowError(str(e))
+        except Exception as e:
+            self.audit.record(actor="agent:capture", on_behalf_of=user_id, channel=channel, workflow="W3",
+                              step="save_failed", reason=f"{type(e).__name__}: {e}"[:300],
+                              output={"kept_for_retry": False})
+            raise SaveFailed("D365 didn't accept the save, so nothing was saved. Upload the offer again.") from e
         self.audit.record(actor="agent:capture", on_behalf_of=user_id, channel=channel, workflow="W3",
                           step="draft_created", quote_id=quote_id, input={"opp_id": offer["opp_id"], "lines": len(offer["lines"])},
                           confirmed_by=user_id, reason="Seller uploaded the offer")
         card = self.precheck(user_id, quote_id, channel)
         built = f"Built draft quote {quote_id} with {len(self.store.lines(quote_id))} lines from your offer."
+        spoken = self._draft_words(quote_id)
+        card["text"] = f"{built} {spoken}" if spoken else built
+        return card
+
+    def _draft_words(self, quote_id: str) -> Optional[str]:
+        """The Capture agent's sentence about a new draft, or None when Foundry can't answer."""
         spoken = self.gateway.explain("capture", {"quote_id": quote_id, "lines": [
             {k: l[k] for k in ("sku_id", "product_name", "quantity", "discount_pct", "is_auto_attached")}
             for l in self.store.lines(quote_id)]})
-        card["text"] = f"{built} {spoken['text']}" if spoken else built
-        return card
+        return spoken["text"] if spoken else None
+
+    # ---- W3 meeting summary → quote (addendum §7) -------------------------
+    def capture_meeting(self, user_id: str, text: Optional[str] = None, source: Optional[str] = None,
+                        filename: Optional[str] = None, content: Optional[bytes] = None, channel: str = "gui") -> dict:
+        return self.capture.propose(user_id, text=text, source=source, filename=filename, content=content,
+                                    channel=channel)
+
+    def confirm_capture(self, user_id: str, run_id: str, token: str, choices: dict, channel: str = "gui") -> dict:
+        return self.capture.confirm(user_id, run_id, token, choices, channel)
+
+    def discard_capture(self, user_id: str, run_id: str, token: str, channel: str = "gui") -> dict:
+        return self.capture.discard(user_id, run_id, token, channel)
 
     # ---- W5 explain rejection --------------------------------------------
     def explain_rejection(self, user_id: str, quote_id: str, channel: str = "gui") -> dict:
