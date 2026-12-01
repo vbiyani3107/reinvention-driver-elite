@@ -10,6 +10,7 @@ from ..agents_fallback.fixes import OWNER
 from ..guardrails import (GuardrailError, assert_auto_approve_allowed, assert_can_read, assert_can_write,
                           assert_opp_owner, assert_owner, new_token)
 from ..rules.ruleset import RULESET
+from .errors import WorkflowError
 
 READY, FIX_NEEDED, NEEDS_APPROVAL = "Ready", "Fix needed", "Needs approval"
 CHECKERS = ("configuration", "deal_checker")  # independent, so their Foundry calls run in parallel (spec 4.2)
@@ -19,10 +20,6 @@ REASON_RULES = {
     "PHASING_NONCOMPLIANT": ["R3"], "NONSTANDARD_TC": ["R9"], "MISSING_JUSTIFICATION": ["R10"],
     "PRICE_BELOW_LEP": ["R4"],
 }
-
-
-class WorkflowError(Exception):
-    """Something the person needs to hear in plain words."""
 
 
 def _remap_ids(d: dict, id_map: Dict[str, str]) -> dict:
