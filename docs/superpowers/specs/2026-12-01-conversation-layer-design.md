@@ -4,6 +4,7 @@
 **Status:** Approved design, not built
 **Extends:** `docs/superpowers/specs/2026-12-01-deal-assistant-design.md` (sections 4.4, 5.2) and `docs/agents/orchestrator.md` (sections 6, 9, 10)
 **Scope:** Harden Lars's Phase 1 chat (W1–W6) and define the intent catalogue and handoff contract for all eight agents. W7–W13 are catalogued, not built.
+**Build shape:** The build is Foundry-first (`CLAUDE.md`). The conversation layer is a standalone package, `prototype/backend/orchestrator/conversation/`. It talks to the workflow engine, the deal store, the model and the audit log only through small interfaces (`ports.py`), so it is unit-tested with fakes and the Phase 1 rewrite plugs it in (section 10).
 
 ---
 
@@ -44,16 +45,17 @@ chat text ─▶ ChatService.handle(user, text, quote_id)
               └─ 6 WorkflowEngine (unchanged API)    W1–W6 now; W7–W13 rows marked "later"
 ```
 
-All files live in `prototype/backend/app/orchestrator/`.
+All files live in `prototype/backend/orchestrator/conversation/` (Python 3.11, standard library only).
 
 | Unit | File | Does | Depends on |
 |---|---|---|---|
-| Intent catalogue | `intents.yaml`, `catalogue.py` | One row per intent (section 4). Single source for the LLM schema, validation, keywords, tests and the `help` reply | none |
-| ConversationState | `state.py` | Per-user row in a new `conversation_state` table (section 6) | `store.db` |
-| PrePass | `prepass.py` | Deterministic: confirm/cancel words against the pending card; quote id, version and account resolution against the user's own deals. Runs before any LLM call | state, `DealStore` |
-| Understander | `router.py` (replaces today's) | LLM returns an ordered list of `Intent{name, slots, confidence}` against a JSON schema built from the catalogue. Basic mode: keyword router that knows question forms ("can I…", "should I…" → `ask`) and splits on "then", "and then", "after that" | catalogue, `LLMClient` |
-| Policy | `policy.py` | Deterministic checks per intent (section 7) → `plan`, `clarify`, `refuse`, `contact` or `later` | catalogue, state, guardrails |
-| Planner | `planner.py` | Owns the queue. Starts the first intent; advances only after its step is confirmed and done; clears the queue on refusal or failure | state, `WorkflowEngine` |
+| Ports | `ports.py` | `Intent`, `Pending`, `State` dataclasses and the `Engine`, `Deals`, `Model`, `Audit` protocols the package needs from the rest of the app | none |
+| Intent catalogue | `intents.toml`, `catalogue.py` | One row per intent (section 4), read with the standard `tomllib`. Single source for the model prompt, validation, keywords, tests and the `help` reply | none |
+| ConversationState | `service.py` (`StateStore`) | Per-user row in a new `conversation_state` table (section 6), plain SQL with `?` parameters | a DB-API connection |
+| PrePass | `understand.py` | Deterministic: confirm/cancel words against the pending card; quote id, version, account and other-user resolution against the user's own deals. Runs before any model call | `Deals` |
+| Understander | `understand.py` | `ModelUnderstander`: the model deployment named by `LLM_DEPLOYMENT` (through the `Model` port) returns an ordered list of `Intent{name, slots, confidence, is_question}` as JSON; the code checks it against the catalogue. `KeywordUnderstander` (basic mode): catalogue keywords in priority order, question forms ("can I…", "should I…"), splits on "then", "and then", "after that" | catalogue, `Model` |
+| Policy | `policy.py` | Deterministic checks per intent (section 7) → `plan`, `clarify`, `choose_deal`, `refuse`, `later` or `not_found` | catalogue, `Deals` |
+| Service and planner | `service.py` | `ConversationService.handle(...)`: runs the pipeline, dispatches intents to the engine, keeps the queue (section 6.5), handles typed yes / cancel, and `after_confirm(...)` for button confirms | all of the above, `Engine`, `Audit` |
 
 `Intent` shape:
 
@@ -72,11 +74,15 @@ All files live in `prototype/backend/app/orchestrator/`.
 
 ## 4. Intent catalogue
 
-### 4.1 Row fields (`intents.yaml`)
+### 4.1 Row fields (`intents.toml`)
+
+Rows are listed in keyword priority order: the keyword understander takes the first row whose keywords match.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | string | Intent key |
+| `label` | string | Short verb phrase for plan announcements, e.g. "fix", "submit" |
+| `description` | string | One line for the model prompt |
 | `personas` | string[] | `ae`, `approver`, `cre`, `leadership`, `legal`, `any` |
 | `slots` | object | Slot name → `required` or `optional` (`override_reason` is required only when red items are open; policy checks that) |
 | `writes` | bool | True if the workflow changes a quote, opportunity or sends anything |
@@ -94,7 +100,7 @@ All files live in `prototype/backend/app/orchestrator/`.
 | `precheck` | ae | quote | no | W1 → configuration, deal_checker, routing | FBS | 1 |
 | `apply_fix` | ae | quote, fix_kinds | yes | W2 → W1, gate | FBS | 1 |
 | `submit` | ae | quote (+ override_reason if red open) | yes | W4 → W1, gate, routing | Deal desk | 1 |
-| `explain_rejection` | ae | quote, version | no | W5 → deal_checker, configuration | First approver | 1 |
+| `explain_rejection` | ae | quote (version optional, used to find it) | no | W5 → deal_checker, configuration | First approver | 1 |
 | `offer` | ae | offer_file | yes | W3 → capture, W1 | FBS | 1 |
 | `ask` | ae | none | no | W6 → read-only tools | none | 1 |
 | `approve` | any | none | n/a | always refused: the DoA decision stays human | First approver | 1 |
@@ -144,7 +150,7 @@ Every agent output carries one shared block. It replaces the `handoff` field in 
 | Field | Set when | Cleared when |
 |---|---|---|
 | `current_quote` | A quote is resolved, or opened in the GUI | Another quote is resolved |
-| `pending` `{run_id, token, kind, needs_text, created_at}` | A confirm or override card is shown | Confirmed, cancelled, replaced by a new write card, or older than 30 minutes |
+| `pending` `{kind, run_id, token, quote_id, needs_text, intent, created_at}` | A card that waits on the user is shown. `kind`: `confirm` (W2/W4 gate, has `run_id` and `token`), `override` (W4 needs a reason), `clarify` (yes/no question; `intent` runs on yes), `next_step` (next queued action; `intent` runs on yes), `choose_deal` (`intent` runs with the chosen quote) | Answered, cancelled, replaced by a newer waiting card, or older than 30 minutes |
 | `queue` `[Intent]` | A message has several actions | Queue empty, a step fails or is refused, or `cancel` |
 | `clarify_count` | The bot asks a clarifying question | Any intent is understood (reset to 0) |
 
@@ -191,7 +197,7 @@ Applied in this order to each intent; the first that matches wins.
 | P7 | Required slot missing | `clarify` (`choose_deal`, `choose_fix`, or a question) |
 | P8 | Otherwise | `plan` |
 
-**Injection rule.** Text from uploaded files, quoted emails or pasted messages is passed to the LLM inside a marked data block, never as the user's message. An intent found only in that text is dropped.
+**Injection rule.** The understanders see only the text the user typed and the state summary. Content of uploaded files (`attachments`) never reaches them; it goes only to the agent that needs it (Capture), as data. So text inside a file can never create an intent. Text the user pastes into the chat is the user's own message.
 
 ## 8. Failure and fallback
 
@@ -207,7 +213,11 @@ Every step writes an audit row as today; new steps: `understood` (intents, sourc
 
 ## 9. Testing
 
-### 9.1 Test message set (`prototype/backend/tests/utterances.yaml`)
+### 9.1 Test message set (`prototype/backend/tests/conversation/utterances.toml`)
+
+When the Phase 1 rewrite adds Foundry evaluations, this same file is the router's evaluation set; no copy is kept.
+
+**Deploy impact:** none beyond the `conversation_state` table. The package is plain Python inside the existing Container App, with no new Azure resource and no new dependency (TOML is read with the standard library).
 
 Each line: `text`, optional starting `state`, `persona`, expected ordered `intents` with `slots`, expected `result`.
 
@@ -237,15 +247,24 @@ Each line: `text`, optional starting `state`, `persona`, expected ordered `inten
 - Submit from the GUI also stops at its new gate.
 - GUI and chat audit rows still match apart from `channel`.
 
-## 10. Changes to existing documents
+## 10. Integration contract for the Phase 1 rewrite
 
-| File | Change |
+The Phase 1 plans in `docs/superpowers/plans/` are superseded (`CLAUDE.md`). The Foundry-first rewrite must provide these, so the package plugs in without changes:
+
+| Need | Detail |
 |---|---|
-| `docs/superpowers/plans/2026-12-01-deal-assistant-phase1.md` | Task 8: submit confirm gate, W4 as a paused run. Task 9 replaced by sub-tasks: catalogue, state, pre-pass, understander, policy and planner, ChatService wiring, test set. Task 11: demo path adds the typed "yes" step. Front-end tasks: submit shows a confirm card |
-| `docs/superpowers/plans/2026-12-01-phase1-parallel-sessions.md` | Dependency map lists the Task 9 sub-tasks (file is uncommitted; left for the owner to commit) |
-| `docs/agents/orchestrator.md` | Sections 6, 9, 10 link here; open question 3 closed |
-| `docs/superpowers/specs/2026-12-01-deal-assistant-design.md` | Section 4.4 links to the handoff contract (section 5) |
-| `docs/agents/renewal.md` | `handoff` field uses the shared contract |
+| `Engine` port | `precheck`, `propose_fix`, `submit`, `confirm`, `explain_rejection`, `assess`, `ask`, with the signatures in `ports.py` |
+| Submit gate | `submit` returns a `confirm` card (`kind: "submit"`, `run_id`, `token`) or an `override_needed` card; `confirm` on a submit run performs the routing. GUI and chat use the same gate |
+| `Deals` port | `quotes_for(user_id)` and `quote(quote_id)` from the deal store (Azure SQL) |
+| `Model` port | `available` and `complete(system, prompt, max_tokens)` over the `LLM_DEPLOYMENT` model deployment; returns `None` on any failure |
+| `Audit` port | `record(...)` into the append-only audit log |
+| Schema | The `conversation_state` table (section 6.1) in the Azure SQL seed |
+| API | `POST /chat` calls `ConversationService.handle(user, persona, text, quote_id, attachments)`; the confirm route calls `ConversationService.after_confirm(user, run_id, result)` after every confirm, from either channel |
+| Front end | Renders two new card types, `clarify` and `next_step`; each option button posts its `message` as a chat message |
+| Smoke test | `scripts/smoke_test.py` sends "can I submit this?" on `Q-2025-00033` and checks that no submit happened |
+| Foundry eval | The router evaluation reads `prototype/backend/tests/conversation/utterances.toml` |
+
+**Documents updated with this design:** `docs/agents/orchestrator.md` (sections 6, 9, 10 link here; open question 3 closed) and `docs/agents/renewal.md` (`handoff` uses the shared contract). The main design spec section 4.4 should link to section 5 here; it has uncommitted edits, so its owner adds the link.
 
 ## 11. Out of scope
 
