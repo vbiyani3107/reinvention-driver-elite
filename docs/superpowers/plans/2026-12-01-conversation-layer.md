@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-01-conversation-layer-design.md`
 
+**Execution rule:** one fresh subagent per task, strictly in order (Task 1 → 7), never in parallel. Start a task only after the previous one is reviewed and committed. Each task builds on the one before, so running them out of order leaves half-built files behind.
+
 ## Global Constraints
 
 - Foundry-first (`CLAUDE.md`): never start uvicorn, Vite or a local demo. pytest is the only local run.
