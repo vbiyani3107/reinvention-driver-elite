@@ -6,7 +6,7 @@ import { formatDate } from "../components/CaptureCard";
 
 const MEETING_SOURCE = { copilot: "Copilot summary", seller_notes: "seller's notes" };
 
-export default function DealDetail({ user, quoteId, refresh, onCard }) {
+export default function DealDetail({ user, quoteId, refresh, onCard, readOnly = false }) {
   const [quote, setQuote] = useState(null);
   const [card, setCard] = useState(null);
   const [extra, setExtra] = useState(null);
@@ -52,8 +52,8 @@ export default function DealDetail({ user, quoteId, refresh, onCard }) {
       )}
       {h.quote_status === "Rejected" && <button disabled={busy} onClick={() => act({ kind: "explain", quote_id: h.quote_id })}>Why was this rejected?</button>}
       {error && <p className="error">{error}</p>}
-      {extra && (extra.type === "text" ? <div className="card">{extra.text}</div> : <Card card={extra} onAction={act} busy={busy} />)}
-      <Card card={card} onAction={act} busy={busy} />
+      {extra && (extra.type === "text" ? <div className="card">{extra.text}</div> : <Card card={extra} onAction={act} busy={busy} readOnly={readOnly} />)}
+      <Card card={card} onAction={act} busy={busy} readOnly={readOnly} />
       <h3>Lines</h3>
       <table>
         <thead><tr><th>SKU</th><th>Product</th><th>Qty</th><th>Net / unit</th><th>Floor</th><th>Disc.</th><th>Licence</th><th>Year 1</th><th>Total</th></tr></thead>
