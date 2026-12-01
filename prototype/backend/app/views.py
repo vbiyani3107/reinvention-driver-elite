@@ -6,16 +6,11 @@ from typing import List
 
 from .guardrails import GuardrailError
 
-ALL_QUOTES_SQL = """SELECT q.*, o.account_name, o.sales_rep_id
-                    FROM quote_header q JOIN opportunity_pipeline o ON o.opp_id = q.opp_id
-                    ORDER BY q.quote_id"""
-
-
 def all_quotes_view(store, directory, user_id: str) -> List[dict]:
     if not directory.is_read_only(user_id):
         raise GuardrailError("Only the QE tester sign-in can list every quote. Your own quotes are under My deals.")
     rows = []
-    for q in store._all(ALL_QUOTES_SQL):
+    for q in store.all_quotes():
         owner = q["sales_rep_id"]
         rows.append({
             "quote_id": q["quote_id"], "opp_id": q["opp_id"], "account": q["account_name"],
