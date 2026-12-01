@@ -320,7 +320,7 @@ export default function CaptureCard({ card, onAction, busy = false, readOnly = f
                       )}
                     </div>
                     {r.priceKind === "list" && (
-                      <span className="muted">{p && price.kind === "list" ? "List price (no price in the summary)" : "List price"}</span>
+                      <span className="muted">{p && price.kind === "list" && !p.price?.reason ? "List price (no price in the summary)" : "List price"}</span>
                     )}
                   </Field>
                 </div>
