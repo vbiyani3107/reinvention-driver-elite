@@ -9,7 +9,7 @@ CSV_TABLES = [
     "opportunity_pipeline", "quote_header", "bom_line_items", "dhi_flags",
     "approval_events", "renewal_risk_signals", "sku_catalogue", "kpi_benchmarks",
 ]
-APP_TABLES = ["audit_log", "workflow_runs", "tasks", "chat_messages", "ooo", "conversation_state"]
+APP_TABLES = ["audit_log", "workflow_runs", "tasks", "chat_messages", "ooo", "conversation_state", "meeting_summaries"]
 
 # Columns the app adds to the historical tables. Historical rows leave them empty.
 EXTRA_COLUMNS: Dict[str, List[str]] = {
@@ -38,6 +38,11 @@ CREATE TABLE ooo (person_id TEXT PRIMARY KEY, until TEXT);
 CREATE TABLE conversation_state (
   user_id TEXT PRIMARY KEY, current_quote TEXT, pending TEXT, queue TEXT,
   clarify_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+-- Pasted or uploaded meeting summaries (stands in for Copilot/Graph, not D365).
+CREATE TABLE meeting_summaries (
+  meeting_id TEXT PRIMARY KEY, source TEXT, title TEXT, meeting_date TEXT,
+  organizer_text TEXT, attendees TEXT, seller_id TEXT, filename TEXT, text TEXT, matched_opp_id TEXT,
+  opp_id TEXT, quote_id TEXT, status TEXT, created_at TEXT);
 """
 
 

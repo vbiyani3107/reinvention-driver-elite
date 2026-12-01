@@ -7,7 +7,8 @@ from typing import Dict, List, Optional
 
 from ..agents_fallback import capture
 from ..agents_fallback.fixes import OWNER
-from ..guardrails import (GuardrailError, assert_auto_approve_allowed, assert_opp_owner, assert_owner, new_token)
+from ..guardrails import (GuardrailError, assert_auto_approve_allowed, assert_can_read, assert_can_write,
+                          assert_opp_owner, assert_owner, new_token)
 from ..rules.ruleset import RULESET
 
 READY, FIX_NEEDED, NEEDS_APPROVAL = "Ready", "Fix needed", "Needs approval"
@@ -95,9 +96,18 @@ class WorkflowEngine:
     def _run_row(self, run_id: str):
         return self.store.conn.execute("SELECT * FROM workflow_runs WHERE run_id=?", (run_id,)).fetchone()
 
+    def _writer(self, user_id: str, workflow: str, quote_id: Optional[str], channel: str) -> None:
+        """Refuse a read-only sign-in before any write path starts, and record the refusal."""
+        try:
+            assert_can_write(self.directory, user_id)
+        except GuardrailError as e:
+            self.audit.record(actor=user_id, on_behalf_of=user_id, channel=channel, workflow=workflow,
+                              step="read_only_refused", quote_id=quote_id, reason=str(e))
+            raise
+
     # ---- W1 pre-check ----------------------------------------------------
     def precheck(self, user_id: str, quote_id: str, channel: str = "gui") -> dict:
-        assert_owner(self.store, user_id, quote_id)
+        assert_can_read(self.store, self.directory, user_id, quote_id)
         a = self.assess(quote_id)
         card = self._issues_card(quote_id, a)
         self.audit.record(actor="orchestrator", on_behalf_of=user_id, channel=channel, workflow="W1", step="precheck",
@@ -107,6 +117,7 @@ class WorkflowEngine:
 
     # ---- W2 apply fix ----------------------------------------------------
     def propose_fix(self, user_id: str, quote_id: str, fix_ids: List[str], channel: str = "gui") -> dict:
+        self._writer(user_id, "W2", quote_id, channel)
         assert_owner(self.store, user_id, quote_id)
         a = self.assess(quote_id)
         chosen = [f for f in a["fixes"] if f["fix_id"] in set(fix_ids)]
@@ -133,6 +144,7 @@ class WorkflowEngine:
     def confirm(self, user_id: str, run_id: str, token: str, texts: Optional[Dict[str, str]] = None,
                 reason: Optional[str] = None, channel: str = "gui") -> dict:
         row = self._run_row(run_id)
+        self._writer(user_id, "W2", row["quote_id"] if row else None, channel)
         if row is None or row["status"] != "awaiting_confirm":
             raise WorkflowError("This confirmation has expired. Ask me again.")
         if row["user_id"] != user_id or row["token"] != token:
@@ -211,6 +223,7 @@ class WorkflowEngine:
 
     # ---- W4 submit and route ---------------------------------------------
     def submit(self, user_id: str, quote_id: str, override_reason: Optional[str] = None, channel: str = "gui") -> dict:
+        self._writer(user_id, "W4", quote_id, channel)
         assert_owner(self.store, user_id, quote_id)
         if self.store.quote(quote_id)["quote_status"] in ("Submitted", "Approved"):
             raise WorkflowError(f"{quote_id} is already {self.store.quote(quote_id)['quote_status'].lower()}.")
@@ -258,6 +271,7 @@ class WorkflowEngine:
         self.store.add_event(quote_id, "Approved", "Routing Agent", "AGENT-ROUTING", "Auto-approved within policy.")
 
     def reroute(self, user_id: str, quote_id: str, to_person_id: str, channel: str = "gui") -> dict:
+        self._writer(user_id, "W4", quote_id, channel)
         assert_owner(self.store, user_id, quote_id)
         if self.store.quote(quote_id)["quote_status"] != "Submitted":
             raise WorkflowError(f"{quote_id} isn't waiting with an approver.")
@@ -271,6 +285,7 @@ class WorkflowEngine:
 
     # ---- W3 offer → quote ------------------------------------------------
     def offer_to_quote(self, user_id: str, content: bytes, channel: str = "gui") -> dict:
+        self._writer(user_id, "W3", None, channel)
         try:
             offer = capture.parse_offer(content)
             assert_opp_owner(self.store, user_id, offer["opp_id"])
@@ -290,7 +305,7 @@ class WorkflowEngine:
 
     # ---- W5 explain rejection --------------------------------------------
     def explain_rejection(self, user_id: str, quote_id: str, channel: str = "gui") -> dict:
-        assert_owner(self.store, user_id, quote_id)
+        assert_can_read(self.store, self.directory, user_id, quote_id)
         h = self.store.quote(quote_id)
         if h["quote_status"] != "Rejected":
             raise WorkflowError(f"{quote_id} wasn't rejected (status: {h['quote_status']}).")

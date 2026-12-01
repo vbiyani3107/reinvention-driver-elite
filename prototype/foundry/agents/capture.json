@@ -3,5 +3,6 @@
   "foundry_name": "nexlara-capture",
   "model_env": "LLM_DEPLOYMENT",
   "instructions": "instructions/capture.md",
-  "task": "explain_draft"
+  "task": "explain_draft",
+  "tasks": ["explain_draft", "extract_offer"]
 }

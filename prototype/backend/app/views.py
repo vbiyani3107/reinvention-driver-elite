@@ -1,8 +1,24 @@
-"""Read models for Lars's four views. Nothing here writes."""
+"""Read models for Lars's four views and the QE tester's all-quotes list. Nothing here writes."""
 from __future__ import annotations
 
 import datetime as dt
 from typing import List
+
+from .guardrails import GuardrailError
+
+def all_quotes_view(store, directory, user_id: str) -> List[dict]:
+    if not directory.is_read_only(user_id):
+        raise GuardrailError("Only the QE tester sign-in can list every quote. Your own quotes are under My deals.")
+    rows = []
+    for q in store.all_quotes():
+        owner = q["sales_rep_id"]
+        rows.append({
+            "quote_id": q["quote_id"], "opp_id": q["opp_id"], "account": q["account_name"],
+            "owner_id": owner, "owner_name": (directory.user(owner) or {}).get("name", owner),
+            "version": int(q["quote_version"]), "quote_status": q["quote_status"],
+            "license_model": q["license_model"], "acv_eur": q["total_acv_eur"],
+        })
+    return rows
 
 
 def deals_view(store, engine, user_id: str) -> List[dict]:

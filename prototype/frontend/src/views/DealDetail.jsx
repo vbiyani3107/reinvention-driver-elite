@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { runAction } from "../actions";
 import Card from "../components/Card";
+import { formatDate } from "../components/CaptureCard";
+
+const MEETING_SOURCE = { copilot: "Copilot summary", seller_notes: "seller's notes" };
 
 export default function DealDetail({ user, quoteId, refresh, onCard }) {
   const [quote, setQuote] = useState(null);
@@ -41,6 +44,12 @@ export default function DealDetail({ user, quoteId, refresh, onCard }) {
         {h.quote_status} · {h.license_model} · ACV €{Math.round(h.total_acv_eur || 0).toLocaleString("en-GB")} · {h.contract_start_date} → {h.contract_end_date}
         {h.source_quote_id && <> · working copy of {h.source_quote_id}</>}
       </p>
+      {quote.meeting && (
+        <p className="meeting-line">
+          From meeting: {[quote.meeting.title || quote.meeting.meeting_id, formatDate(quote.meeting.meeting_date)].filter(Boolean).join(", ")}
+          {" "}({MEETING_SOURCE[quote.meeting.source] || quote.meeting.source})
+        </p>
+      )}
       {h.quote_status === "Rejected" && <button disabled={busy} onClick={() => act({ kind: "explain", quote_id: h.quote_id })}>Why was this rejected?</button>}
       {error && <p className="error">{error}</p>}
       {extra && (extra.type === "text" ? <div className="card">{extra.text}</div> : <Card card={extra} onAction={act} busy={busy} />)}

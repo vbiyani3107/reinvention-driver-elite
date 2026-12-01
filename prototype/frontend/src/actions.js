@@ -16,6 +16,10 @@ export function runAction(user, a) {
       return api.reroute(user, a.quote_id, a.to_person_id, ch);
     case "explain":
       return api.explainRejection(user, a.quote_id, ch);
+    case "confirm_capture":
+      return api.confirmCapture(user, a.run_id, a.token, a.choices, ch);
+    case "discard_capture":
+      return api.discardCapture(user, a.run_id, a.token, ch);
     default:
       return Promise.reject(new Error(`Unknown action ${a.kind}`));
   }
