@@ -36,11 +36,11 @@ Out of scope for every phase: a real Teams bot, real D365/M365 connections, sign
 ```
  FRONT DOORS                      ORCHESTRATOR                       AGENTS                 ADAPTERS
  ┌──────────────────────┐        ┌───────────────────────────┐      ┌──────────────────┐    ┌──────────────────────────────┐
- │ Workspace GUI        │─click─▶│ Intent router             │      │ Quote Prep       │    │ Deal store (SQLite from the  │
- │  My tasks            │        │  LLM → {workflow, slots}  │      │ Deal Health      │◀──▶│   CSVs; stands in for D365)  │
- │  My deals            │        │  fallback: keyword/button │      │ Compliance(rules)│    │ M365 mock (mail, OOO)        │
+ │ Workspace GUI        │─click─▶│ Intent router             │      │ Capture          │    │ Deal store (SQLite from the  │
+ │  My tasks            │        │  LLM → {workflow, slots}  │      │ Configuration    │◀──▶│   CSVs; stands in for D365)  │
+ │  My deals            │        │  fallback: keyword/button │      │ Deal checker     │    │ M365 mock (mail, OOO)        │
  │  My processes        │        ├───────────────────────────┤ ───▶ │ Routing          │    │ ServiceNow mock              │
- │  Submit a deal       │        │ Workflow engine           │      │ Explainer (LLM)  │    │ Pricing = sku_catalogue      │
+ │  Submit a deal       │        │ Workflow engine           │      │ + rules tool     │    │ Pricing = sku_catalogue      │
  ├──────────────────────┤        │  fixed steps, confirm     │      └──────────────────┘    │ Teams mock = chat panel      │
  │ Deal Assistant chat  │─text──▶│  gates, delta re-check    │                              └──────────────────────────────┘
  │  (Teams-styled panel)│◀─cards─├───────────────────────────┤      ┌──────────────────────────────────────────────────┐
@@ -59,11 +59,12 @@ Each unit has one job and one interface, and can be tested on its own.
 | **Chat panel** | Teams-styled conversation; renders cards with buttons | `POST /chat` returns messages and cards; the panel polls for nudges every 2 s | API |
 | **Intent router** | Text → `{workflow, slots}` or `ask` (read-only Q&A) or `clarify` | `route(text, user, context) → Intent` | LLM client, keyword fallback |
 | **Workflow engine** | Runs a workflow's fixed steps; pauses at confirm gates; resumes with a confirmation token | `run(name, slots, user)`, `resume(run_id, token)` | Agents, store, audit, guardrails |
-| **Compliance agent** | All policy rules; pure functions | `check(quote, rules=all) → [Issue]` | Store (read), rule set |
-| **Deal Health agent** | Puts each issue in a fix bucket and builds the proposed change | `propose(issue) → Fix` | Store (read), catalogue |
-| **Quote Prep agent** | Excel offer → draft quote and BOM lines | `build(offer_file, opp_id) → Quote` | Catalogue, mock CPQ auto-attach |
+| **Rules tool** | All policy rules (rule set v1); pure functions, not an agent | `check(quote, only=[rule ids]) → [Issue]` | Store (read), rule set |
+| **Capture agent** | Excel offer → draft quote header and BOM lines (was "Quote Prep") | `build(offer) → quote_id` | Catalogue, mock CPQ auto-attach |
+| **Configuration agent** | Rules R3, R4, R6, R7: issues plus line fixes (rephase, raise to LEP, swap, remove auto-attached unit) | `propose(quote_id) → {issues, fixes}` | Rules tool, store (read), catalogue |
+| **Deal checker agent** | Rules R1, R5, R10, R11 (and R8/R9 flagged until the T&C agent exists): issues, fixes, decoded DHI flags (was "Deal Health") | `propose(quote_id) → {issues, fixes}` | Rules tool, store (read), catalogue |
 | **Routing agent** | Auto-approve or pick the DoA tier and approver; expected wait | `route(quote) → RouteDecision` | Rule set, approval history, M365 mock (OOO) |
-| **Explainer** | Plain-language text for issues, fixes, rejections, answers | `explain(kind, data) → str` | LLM client, templates |
+| **Explainer skill** | Shared skill, not an agent: plain-language text for issues, fixes, rejections, answers | `explain(kind, data) → str` | LLM client, templates |
 | **Adapters** | One per outside system | `DealStore`, `MailOOO`, `Tickets`, `Chat` | SQLite or mock data |
 | **Event bus + nudges** | Turns events into chat messages and tasks | `publish(event)`, subscribers | Workflow engine |
 | **Audit log** | Append-only record of every action | `record(entry)`; `GET /audit` | SQLite |
@@ -76,7 +77,7 @@ Each unit has one job and one interface, and can be tested on its own.
 | Workspace GUI | React (Vite) | Azure Static Web Apps (demo in Azure); Power Apps or a D365 app (production) |
 | Intent router | Python; LLM via a Foundry model deployment (Claude API as a local alternative); keyword fallback | A model call inside the orchestrator workflow (Foundry model deployment) |
 | Workflow engine | Python (FastAPI) | Microsoft Agent Framework workflow (sequential + human-in-the-loop), run as a Foundry hosted agent (section 4.4) |
-| Agents | Local stand-ins behind `AgentGateway` (Phase 1) | Microsoft Foundry agents (specs in `docs/agents/`, written later); Azure Functions for rule tools |
+| Agents | Local stand-ins behind `AgentGateway` (Phase 1) | Microsoft Foundry agents (specs in `docs/agents/`); Azure Functions for rule tools |
 | Deal store | SQLite loaded from the CSVs | Azure SQL Database loaded from the CSVs (demo in Azure); D365 CPQ and CRM (production) |
 | M365, ServiceNow mocks | Python fakes with seed data | Microsoft Graph, ServiceNow connector |
 | Audit log | SQLite table | Azure SQL table + Foundry tracing (demo in Azure); Dataverse audit + Microsoft Purview (production) |
@@ -87,13 +88,13 @@ The LLM model is configured in one place. With no LLM available, the app runs in
 
 The pod has access to Microsoft Foundry, so in the target design **every agent is a Foundry agent**. What we build is the front end and the orchestrator; the agents are hosted and versioned in Foundry.
 
-- **Agent specs are written separately, by the pod**, one per agent, in `docs/agents/` (later). This spec defines only the *contract* each agent must meet, not its prompt, model or tools.
+- **Agent specs are written separately, by the pod**, one per agent, in `docs/agents/` (index: `docs/agents/README.md`, eight agents plus the orchestrator). This spec defines only the *contract* each agent must meet, not its prompt, model or tools.
 - **The orchestrator calls agents through one `AgentGateway` interface:** `invoke(agent_name, input) → output`. Each agent has a typed input and output (section 4.1), so the orchestrator doesn't care where an agent runs.
 - **Two gateway implementations:**
   - `LocalGateway` runs local stand-ins: the rules engine plus template text. We build and test the whole app on it before any Foundry agent exists, and it is also the fallback when Foundry is unreachable.
   - `FoundryGateway` calls the deployed Foundry agents through the Foundry project endpoint (Azure AI Projects SDK).
   - Which gateway is used is set per agent in config, so agents can move to Foundry one at a time.
-- **Rules stay deterministic.** The Compliance rule checks are exposed as a tool (a local function now, an Azure Function later) that a Foundry agent *calls*. The agent explains the result; it never re-decides it.
+- **Rules stay deterministic.** The rule checks are exposed as a tool (a local function now, an Azure Function later) that a Foundry agent *calls*. The agent explains the result; it never re-decides it.
 - **Guardrails stay in the orchestrator**, not in agent prompts: confirm gates, ownership, DoA and the audit log apply whichever gateway is used.
 - **Credentials (later stage).** No secrets in chat or in git. Locally, the person signs in themselves with `az login`, and the app uses `DefaultAzureCredential`. The endpoint and project names go in a git-ignored `.env`. When deployed, the app uses a managed identity with least-privilege roles on the Foundry project.
 
@@ -104,7 +105,7 @@ The pod has access to Microsoft Foundry, so in the target design **every agent i
 - **Orchestrator.** In the local demo it is our Python `WorkflowEngine`. In Azure the same fixed steps become a **Microsoft Agent Framework workflow** (sequential pattern with human-in-the-loop steps), run as a **Foundry hosted agent**. A simpler first step in Azure is to run the same Python app on Azure Container Apps; only the hosting changes.
 - **Agent-to-agent hand-off.** The orchestrator passes one agent's structured output (section 4.1 contracts) to the next agent. Agents never transfer control to each other on their own in any workflow that writes. Agent Framework's free *handoff* pattern, where agents pick who goes next, is allowed later for read-only questions only (W6), because a quote skipping a step on an AI's choice would break DoA and traceability.
 - **Human hand-off.** A confirm gate (W2, override reason in W4, reroute in W4) is a human-in-the-loop step. The workflow cannot continue without the owner's confirmation token.
-- **Parallel agents.** In W1, Deal Health and Routing depend only on the Compliance result, so they may run in parallel. Phase 1 runs them in sequence for simplicity; the contracts allow fan-out without change.
+- **Parallel agents.** In W1, Configuration and Deal checker depend only on the quote and the rules tool, so they may run in parallel; Routing waits for their merged result. Phase 1 runs them in sequence for simplicity; the contracts allow fan-out without change.
 - **Publishing.** The orchestrator agent is published to Teams and Microsoft 365 Copilot from Foundry (preview at the time of writing). The web app calls the same orchestrator through the API.
 
 ### 4.5 Target Azure deployment (later stage, not in the Phase 1 plan)
@@ -138,7 +139,7 @@ Plain-language explainer for the pod: [docs/foundry/microsoft-foundry-explained.
 
 | ID | Workflow | Started by | Steps |
 |---|---|---|---|
-| **W1** | Pre-check quote | Opening a deal; "will this pass?" | Load quote → Compliance runs all rules → Deal Health puts each issue in a bucket and builds fixes → Explainer writes plain text → readiness status and issue card |
+| **W1** | Pre-check quote | Opening a deal; "will this pass?" | Load quote → Configuration (R3, R4, R6, R7) and Deal checker (R1, R5, R10, R11, R8/R9 flagged) each call the rules tool and return issues and fixes → orchestrator merges them → Explainer skill writes plain text → readiness status and issue card |
 | **W2** | Apply fix | Fix button; "fix the phasing" | Confirm card showing the exact change and its € effect → **owner confirms** → write → audit → re-run only the affected rules → updated status |
 | **W3** | Offer → Quote | Excel upload; "turn my offer into a quote" | Parse the sheet → match SKUs to the catalogue → price against LEP → mock CPQ adds auto-attach units → create draft quote → run W1 |
 | **W4** | Submit and route | Submit button; "submit it" | Run W1 → if red items are open, ask for an override reason (logged) → Routing: auto-approve or queue for the right tier → mock M365 notification to the approver → status card with the expected wait |
@@ -150,7 +151,7 @@ Plain-language explainer for the pod: [docs/foundry/microsoft-foundry-explained.
 - **Suggested fix.** The answer is in our data: SSP from `sku_catalogue.ssp_published_eur`, raise to LEP, swap a sunset SKU to its `successor_sku_id`, rephase Y1 to 50%. Lars accepts or rejects each one.
 - **AE must provide.** Needs a person or a document: MCCA signature, Legal sign-off, customer acceptance of an AI unit, a discount justification. The assistant drafts text where it can and adds a task.
 
-### 5.3 Rules (Compliance agent, rule set v1)
+### 5.3 Rules (rules tool, rule set v1; owner agents in docs/agents/README.md)
 
 | Rule | Check | Source |
 |---|---|---|
@@ -236,7 +237,7 @@ prototype/
 ## 10. Open questions for the pod
 
 1. **Auto-approval threshold.** €250k is our default. It needs Priya's agreement (one of the four asks to leadership).
-2. **Board threshold** for the early warning: not in the brief, so it needs an assumption or a clarification session.
+2. **Board threshold** for the early warning: not in the brief, so it needs an assumption or a clarification session. The plan also assumes an MU CFO tier at ACV €1M (`mu_cfo_acv_eur`); the brief defines that tier by margin and billing terms, not deal value, so it needs the same agreement.
 3. **Comp impact.** Auto-approval moves bookings earlier, which could change commission timing. We flag it in the pitch and don't assume it away (brief C7).
 4. **SSP gaps in the catalogue.** Some SKUs, such as `NX-AI-CAP-ENT`, have no published SSP, so no quote containing them can pass R5 without Finance. This backs the leadership ask to publish the missing SSPs.
 5. **Foundry deployment** (later stage): which Foundry project and region, which model deployment each agent uses, and whether the front end is hosted in Azure (App Service / Static Web Apps) or stays local for the demo.

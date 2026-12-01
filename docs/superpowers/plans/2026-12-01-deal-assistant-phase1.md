@@ -5,7 +5,8 @@
 **Goal:** A local, conversation-first deal workspace for Lars (AE-009). It has four views and a Teams-styled chat. Both call the same workflows, which pre-check quotes on the Appendix A data, propose fixes, apply them only on Lars's confirmation, route each quote (auto-approve or human tier), and log every step.
 
 **Architecture:** A FastAPI backend loads the CSVs into SQLite, which stands in for D365. A deterministic workflow engine (W1–W6) calls agents through one `AgentGateway`:
-- **Phase 1:** `LocalGateway` runs local stand-ins (rules engine, fix builder, router, quote builder, template explainer).
+- **Phase 1:** `LocalGateway` runs local stand-ins (rules tool, Configuration and Deal checker fix builders, Routing, Capture quote builder, Explainer skill templates).
+- **Agent names** follow `docs/agents/README.md`: one orchestrator and eight agents, of which Phase 1 builds Capture, Configuration, Deal checker and Routing. The rules tool and the Explainer skill are not agents.
 - **Later:** a `FoundryGateway` stub marks where Microsoft Foundry agents plug in.
 
 An intent router (LLM with keyword fallback) turns chat text into workflow calls. A React (Vite) front end renders the same "cards" in the GUI and in chat.
@@ -21,7 +22,7 @@ An intent router (LLM with keyword fallback) turns chat text into workflow calls
 - Runs on `data/appendix-sample-data/` CSVs. Historical rows are never modified; edits go to a new working version (`Q-2026-W0001`, …).
 - Agent proposes, a person confirms: no write to a quote without a confirmation token from its owner. The LLM has no write path.
 - An AE can act only on quotes of opportunities where `sales_rep_id` is their user id.
-- Auto-approve only if ACV < `AUTO_APPROVE_ACV_EUR` (default 250000), no open red/amber issue, every line is `pre_approved_config_eligible` and inside `pre_approved_discount_band_pct`. An auto-approval at or above the limit is refused by a guardrail and logged.
+- Auto-approve only if ACV < `AUTO_APPROVE_ACV_EUR` (default 250000), no open red/amber issue, no open Blocker or Warning DHI flag (spec 5.4, even when the flag has a mitigation comment), every line is `pre_approved_config_eligible` and inside `pre_approved_discount_band_pct`. An auto-approval at or above the limit is refused by a guardrail and logged.
 - Warn, don't block: submitting with open red issues needs an override reason, which is logged and sent with the submission.
 - Every workflow step writes an `audit_log` row: actor, on_behalf_of, channel, workflow, step, quote_id, input, output, rule_set_version, confidence, confirmed_by, reason.
 - Nothing hard-deleted: line removal sets `removed=TRUE` plus `removed_reason`.
@@ -61,10 +62,12 @@ prototype/
       rules/ruleset.py               rule set v1 thresholds
       rules/engine.py                Issue + rules R1, R3–R11
       agents_local/__init__.py
-      agents_local/deal_health.py    Fix buckets and proposed changes
+      agents_local/fixes.py          shared Fix schema, rule ownership
+      agents_local/configuration.py  Configuration agent: R3, R4, R6, R7 and line fixes
+      agents_local/deal_checker.py   Deal checker agent: R1, R5, R10, R11 (R8/R9 flagged)
       agents_local/routing.py        auto-approve / DoA chain
-      agents_local/quote_prep.py     Excel offer → draft quote (mock CPQ auto-attach)
-      agents_local/explainer.py      plain-language templates
+      agents_local/capture.py        Capture agent: Excel offer → draft quote (mock CPQ auto-attach)
+      agents_local/explainer.py      Explainer skill: plain-language templates
       gateway/__init__.py
       gateway/base.py                AgentGateway, AgentUnavailable
       gateway/local.py               LocalGateway
@@ -84,9 +87,9 @@ prototype/
       conftest.py
       test_store.py
       test_rules.py
-      test_deal_health.py
+      test_fix_agents.py
       test_routing.py
-      test_quote_prep.py
+      test_capture.py
       test_gateway.py
       test_workflows.py
       test_router_chat.py
@@ -266,7 +269,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def _backends(raw: str) -> Dict[str, str]:
-    """Parse AGENT_BACKENDS like "explainer=foundry,routing=local"."""
+    """Parse AGENT_BACKENDS like "deal_checker=foundry,routing=local"."""
     out: Dict[str, str] = {}
     for part in filter(None, (p.strip() for p in raw.split(","))):
         name, _, backend = part.partition("=")
@@ -283,7 +286,7 @@ class Settings:
     llm_provider: str = "none"  # none | anthropic | foundry (foundry: later stage)
     llm_model: str = "claude-sonnet-5-5"
     auto_approve_acv_eur: float = 250_000
-    mu_cfo_acv_eur: float = 1_000_000
+    mu_cfo_acv_eur: float = 1_000_000  # assumption: not in the brief, which ties MU CFO to margin and billing terms (spec open question 2)
     board_acv_eur: float = 2_000_000  # assumption: not in the brief (spec open question 2)
     agent_backends: Dict[str, str] = field(default_factory=dict)
     foundry_endpoint: Optional[str] = None
@@ -775,7 +778,7 @@ git commit -m "feat(prototype): DealStore with working versions and change ops"
 
 ---
 
-### Task 3: Compliance rules engine (rule set v1) and replay
+### Task 3: Rules tool (rule set v1) and replay
 
 **Files:**
 - Create: `prototype/backend/app/rules/__init__.py`, `prototype/backend/app/rules/ruleset.py`, `prototype/backend/app/rules/engine.py`, `prototype/backend/scripts/replay.py`
@@ -1122,56 +1125,86 @@ git commit -m "feat(prototype): compliance rules engine v1 and replay script"
 
 ---
 
-### Task 4: Deal Health agent: fix buckets and proposed changes
+### Task 4: Configuration and Deal checker agents: issues, fix buckets and proposed changes
+
+Two checking agents share one Fix schema (`docs/agents/README.md`, rule ownership). Each calls the rules tool with only its own rules:
+- **Configuration agent** owns R3, R4, R6 and R7 (`docs/agents/configuration.md`).
+- **Deal checker agent** owns R1, R5, R10 and R11, and flags R8/R9 as "AE must provide" until the T&C agent exists (`docs/agents/deal-checker.md`).
 
 **Files:**
-- Create: `prototype/backend/app/agents_local/__init__.py`, `prototype/backend/app/agents_local/deal_health.py`
-- Test: `prototype/backend/tests/test_deal_health.py`
+- Create: `prototype/backend/app/agents_local/__init__.py`, `prototype/backend/app/agents_local/fixes.py`, `prototype/backend/app/agents_local/configuration.py`, `prototype/backend/app/agents_local/deal_checker.py`
+- Test: `prototype/backend/tests/test_fix_agents.py`
 
 **Interfaces:**
 - Consumes: `Issue`, `check` (Task 3); `DealStore` (Task 2).
-- Produces in `app.agents_local.deal_health`:
+- Produces in `app.agents_local.fixes`:
   - `@dataclass Fix(fix_id, rule_id, bucket, summary, changes: list[dict], eur_effect: Optional[float], recheck: list[str], needs_text: bool, needs_reason: bool, draft_text: Optional[str])` with `.to_dict()`. `bucket` is `"housekeeping"`, `"suggested"` or `"ae_must_provide"`.
-  - `propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix`
+  - `OWNER: dict[rule_id, agent]` and `run(rules, propose, bundle, catalogue, only=None, issues=None) -> {"issues", "fixes", "rule_set_version"}`. With `issues` given, it builds fixes for this agent's issues only and does not re-check.
+- Produces in `app.agents_local.configuration` and `app.agents_local.deal_checker`: `RULES`, `propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix` and `run(bundle, catalogue, only=None, issues=None) -> dict`.
   - `fix_id == issue.key`
   - Change dicts use the `DealStore.apply_change` ops. For `remove_line`, `set_line_text` and `set_flag_mitigation`, the text or reason is left `None` and filled at confirm time.
+  - **Any fix that changes a line's value (raise to LEP, swap, remove) also re-checks R3**, because Year 1's share of the total moves with it. Without this, a rephase confirmed first and a swap or removal confirmed later would leave phasing red but shown as green.
 
 - [ ] **Step 1: Write the failing tests**
 
-**`prototype/backend/tests/test_deal_health.py`**
+**`prototype/backend/tests/test_fix_agents.py`**
 ```python
 from __future__ import annotations
 
 import pytest
 
-from app.agents_local.deal_health import propose
+from app.agents_local import configuration, deal_checker
+from app.agents_local.fixes import OWNER
 from app.rules.engine import check
 
 HERO = "Q-2025-00033"
 
 
 def fixes_for(store, quote_id):
-    b = store.bundle(quote_id)
-    return {f.fix_id: f for f in (propose(i, b, store.catalogue()) for i in check(b, store.catalogue()))}
+    b, cat = store.bundle(quote_id), store.catalogue()
+    out = {}
+    for agent in (configuration, deal_checker):
+        out.update({f["fix_id"]: f for f in agent.run(b, cat)["fixes"]})
+    return out
+
+
+def test_each_agent_checks_only_its_own_rules(store):
+    b, cat = store.bundle(HERO), store.catalogue()
+    assert {i["key"] for i in configuration.run(b, cat)["issues"]} == {"R3:quote", "R7:BOM-00143"}
+    assert {i["key"] for i in deal_checker.run(b, cat)["issues"]} == {"R5:BOM-00142", "R11:FLAG-00073"}
+    assert set(configuration.RULES) | set(deal_checker.RULES) == set(OWNER)
+    assert not set(configuration.RULES) & set(deal_checker.RULES)
+    assert configuration.run(b, cat, only=["R5"])["issues"] == []
 
 
 def test_hero_fix_buckets(store):
     f = fixes_for(store, HERO)
-    assert f["R3:quote"].bucket == "suggested"
-    assert f["R5:BOM-00142"].bucket == "suggested" and f["R5:BOM-00142"].needs_reason  # remove auto-attached AI unit
-    assert f["R5:BOM-00142"].changes == [{"op": "remove_line", "bom_id": "BOM-00142", "reason": None}]
-    assert f["R7:BOM-00143"].changes == [{"op": "swap_sku", "bom_id": "BOM-00143", "sku_id": "NX-ERP-FI-TNT"}]
-    assert f["R11:FLAG-00073"].bucket == "ae_must_provide" and f["R11:FLAG-00073"].needs_text
+    assert f["R3:quote"]["bucket"] == "suggested"
+    assert f["R5:BOM-00142"]["bucket"] == "suggested" and f["R5:BOM-00142"]["needs_reason"]  # remove auto-attached AI unit
+    assert f["R5:BOM-00142"]["changes"] == [{"op": "remove_line", "bom_id": "BOM-00142", "reason": None}]
+    assert f["R7:BOM-00143"]["changes"] == [{"op": "swap_sku", "bom_id": "BOM-00143", "sku_id": "NX-ERP-FI-TNT"}]
+    assert f["R11:FLAG-00073"]["bucket"] == "ae_must_provide" and f["R11:FLAG-00073"]["needs_text"]
+
+
+def test_line_value_fixes_recheck_phasing(store):
+    f = fixes_for(store, HERO)
+    assert "R3" in f["R7:BOM-00143"]["recheck"] and "R3" in f["R5:BOM-00142"]["recheck"]
+
+
+def test_given_issues_are_split_by_owner(store):
+    b, cat = store.bundle(HERO), store.catalogue()
+    issues = [i.to_dict() for i in check(b, cat)]
+    assert [f["fix_id"] for f in configuration.run(b, cat, issues=issues)["fixes"]] == ["R3:quote", "R7:BOM-00143"]
 
 
 def test_rephase_reaches_fifty_percent(store):
     b = store.bundle(HERO)
     fix = fixes_for(store, HERO)["R3:quote"]
     qid, m = store.ensure_working(HERO)
-    for c in fix.changes:
+    for c in fix["changes"]:
         store.apply_change(qid, dict(c, bom_id=m[c["bom_id"]]))
     assert not [i for i in check(store.bundle(qid), store.catalogue(), only=["R3"])]
-    assert fix.eur_effect == pytest.approx(0.5 * 216345.63 - 46998.27 + 1, abs=1.0)
+    assert fix["eur_effect"] == pytest.approx(0.5 * 216345.63 - 46998.27 + 1, abs=1.0)
     assert b["header"]["quote_status"] == "Rejected"  # history untouched
 
 
@@ -1180,15 +1213,16 @@ def test_price_below_lep_fix(store):
     line = dict(b["lines"][0], net_price_per_unit_eur=4000.0, is_lep_compliant=False)  # LEP is 4060
     b["lines"] = [line] + b["lines"][1:]
     issue = next(i for i in check(b, store.catalogue(), only=["R4"]))
-    fix = propose(issue, b, store.catalogue())
+    fix = configuration.propose(issue, b, store.catalogue())
     assert fix.bucket == "suggested"
     assert fix.changes[0]["fields"]["net_price_per_unit_eur"] == 4060.0
     assert fix.eur_effect == pytest.approx(60.0)
+    assert "R3" in fix.recheck
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd prototype/backend && .venv/bin/pytest tests/test_deal_health.py -v`
+Run: `cd prototype/backend && .venv/bin/pytest tests/test_fix_agents.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'app.agents_local'`
 
 - [ ] **Step 3: Write the implementation**
@@ -1197,15 +1231,22 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'app.agents_local'`
 ```python
 ```
 
-**`prototype/backend/app/agents_local/deal_health.py`**
+**`prototype/backend/app/agents_local/fixes.py`**
 ```python
-"""Deal Health agent (local stand-in): turns each issue into a fix in one of three buckets."""
+"""Shared Fix schema for the checking agents. Rule ownership: docs/agents/README.md."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import List, Optional
+from typing import Callable, List, Optional
 
-from ..rules.engine import Issue
+from ..rules.engine import Issue, check
+from ..rules.ruleset import RULESET
+
+OWNER = {
+    "R3": "configuration", "R4": "configuration", "R6": "configuration", "R7": "configuration",
+    "R1": "deal_checker", "R5": "deal_checker", "R10": "deal_checker", "R11": "deal_checker",
+    "R8": "deal_checker", "R9": "deal_checker",  # move to the T&C agent after day 180
+}
 
 
 @dataclass
@@ -1225,8 +1266,35 @@ class Fix:
         return asdict(self)
 
 
-def _line(bundle: dict, bom_id: str) -> dict:
+def line(bundle: dict, bom_id: str) -> dict:
     return next(l for l in bundle["lines"] if l["bom_id"] == bom_id)
+
+
+def run(rules, propose: Callable[[Issue, dict, dict], Fix], bundle: dict, catalogue: dict,
+        only: Optional[List[str]] = None, issues: Optional[List[dict]] = None) -> dict:
+    """Check this agent's own rules (or take the issues given) and build one fix per issue."""
+    if issues is None:
+        mine = [r for r in rules if only is None or r in only]
+        found = check(bundle, catalogue, mine) if mine else []
+    else:
+        found = [Issue.from_dict(d) for d in issues if d["rule_id"] in rules]
+    return {"issues": [i.to_dict() for i in found],
+            "fixes": [propose(i, bundle, catalogue).to_dict() for i in found],
+            "rule_set_version": RULESET["version"]}
+```
+
+**`prototype/backend/app/agents_local/configuration.py`**
+```python
+"""Configuration agent (local stand-in): the quote lines themselves. Rules R3, R4, R6, R7."""
+from __future__ import annotations
+
+from typing import List, Optional
+
+from ..rules.engine import Issue
+from . import fixes
+from .fixes import Fix, line
+
+RULES = ("R3", "R4", "R6", "R7")
 
 
 def _rephase(issue: Issue, bundle: dict, base: dict) -> Fix:
@@ -1251,13 +1319,10 @@ def propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix:
     r = issue.rule_id
     base = {"fix_id": issue.key, "rule_id": r}
 
-    if r == "R1":
-        return Fix(**base, bucket="ae_must_provide",
-                   summary="Agree contract dates with the customer so the term is exactly 1, 2 or 3 years.", recheck=["R1"])
     if r == "R3":
         return _rephase(issue, bundle, base)
     if r == "R4":
-        l = _line(bundle, issue.bom_id)
+        l = line(bundle, issue.bom_id)
         net, lep = l["net_price_per_unit_eur"] or 0, l["lep_per_unit_eur"] or 0
         if net >= lep:
             return Fix(**base, bucket="housekeeping", summary=f"{l['product_name']} is already at or above the floor; mark it compliant.",
@@ -1272,9 +1337,53 @@ def propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix:
         }
         return Fix(**base, bucket="suggested", summary=f"Raise {l['product_name']} to the floor price of €{lep:,.2f} per unit.",
                    changes=[{"op": "update_line", "bom_id": l["bom_id"], "fields": fields}],
-                   eur_effect=issue.facts["gap_eur"], recheck=["R4", "R10"])
+                   eur_effect=issue.facts["gap_eur"], recheck=["R3", "R4", "R10"])  # line value changes, so phasing can move
+    if r == "R6":
+        l = line(bundle, issue.bom_id)
+        return Fix(**base, bucket="ae_must_provide", needs_text=True,
+                   summary=f"Record why {l['product_name']} stays on the quote, or remove it.",
+                   changes=[{"op": "set_line_text", "bom_id": l["bom_id"], "field": "rationale", "text": None}],
+                   draft_text=f"Customer confirmed they need {l['product_name']} (call on <date>).", recheck=["R6"])
+    if r == "R7":
+        l = line(bundle, issue.bom_id)
+        successor = issue.facts.get("successor")
+        if successor and successor in catalogue:
+            new = catalogue[successor]
+            effect = (new["list_price_eur"] - (l["list_price_per_unit_eur"] or 0)) * (1 - (l["discount_pct"] or 0) / 100) * (l["quantity"] or 0)
+            return Fix(**base, bucket="suggested", summary=f"Swap {l['product_name']} for its successor {new['product_name']}.",
+                       changes=[{"op": "swap_sku", "bom_id": l["bom_id"], "sku_id": successor}],
+                       eur_effect=round(effect, 2), recheck=["R3", "R4", "R5", "R7", "R10", "R11"])
+        return Fix(**base, bucket="ae_must_provide", summary=f"Replace {l['product_name']}; it has no successor in the catalogue.", recheck=["R7"])
+    raise ValueError(f"Rule {r} is not owned by the Configuration agent")
+
+
+def run(bundle: dict, catalogue: dict, only: Optional[List[str]] = None, issues: Optional[List[dict]] = None) -> dict:
+    return fixes.run(RULES, propose, bundle, catalogue, only, issues)
+```
+
+**`prototype/backend/app/agents_local/deal_checker.py`**
+```python
+"""Deal checker agent (local stand-in): deal-level readiness. Rules R1, R5, R10, R11 (R8/R9 until the T&C agent)."""
+from __future__ import annotations
+
+from typing import List, Optional
+
+from ..rules.engine import Issue
+from . import fixes
+from .fixes import Fix, line
+
+RULES = ("R1", "R5", "R8", "R9", "R10", "R11")
+
+
+def propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix:
+    r = issue.rule_id
+    base = {"fix_id": issue.key, "rule_id": r}
+
+    if r == "R1":
+        return Fix(**base, bucket="ae_must_provide",
+                   summary="Agree contract dates with the customer so the term is exactly 1, 2 or 3 years.", recheck=["R1"])
     if r == "R5":
-        l = _line(bundle, issue.bom_id)
+        l = line(bundle, issue.bom_id)
         ssp = (catalogue.get(l["sku_id"]) or {}).get("ssp_published_eur")
         if ssp is not None:
             return Fix(**base, bucket="suggested", summary=f"Record the published SSP of €{ssp:,.2f} from the catalogue for {l['product_name']}.",
@@ -1283,30 +1392,14 @@ def propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix:
             return Fix(**base, bucket="suggested", needs_reason=True,
                        summary=f"Remove {l['product_name']}: it was added automatically and has no published SSP.",
                        changes=[{"op": "remove_line", "bom_id": l["bom_id"], "reason": None}],
-                       eur_effect=-(l["total_acv_eur"] or 0), recheck=["R5", "R6", "R11"])
+                       eur_effect=-(l["total_acv_eur"] or 0), recheck=["R3", "R5", "R6", "R11"])  # removal moves phasing
         return Fix(**base, bucket="ae_must_provide", summary=f"Ask Commercial Finance to publish an SSP for {l['product_name']}.", recheck=["R5"])
-    if r == "R6":
-        l = _line(bundle, issue.bom_id)
-        return Fix(**base, bucket="ae_must_provide", needs_text=True,
-                   summary=f"Record why {l['product_name']} stays on the quote, or remove it.",
-                   changes=[{"op": "set_line_text", "bom_id": l["bom_id"], "field": "rationale", "text": None}],
-                   draft_text=f"Customer confirmed they need {l['product_name']} (call on <date>).", recheck=["R6"])
-    if r == "R7":
-        l = _line(bundle, issue.bom_id)
-        successor = issue.facts.get("successor")
-        if successor and successor in catalogue:
-            new = catalogue[successor]
-            effect = (new["list_price_eur"] - (l["list_price_per_unit_eur"] or 0)) * (1 - (l["discount_pct"] or 0) / 100) * (l["quantity"] or 0)
-            return Fix(**base, bucket="suggested", summary=f"Swap {l['product_name']} for its successor {new['product_name']}.",
-                       changes=[{"op": "swap_sku", "bom_id": l["bom_id"], "sku_id": successor}],
-                       eur_effect=round(effect, 2), recheck=["R4", "R5", "R7", "R10", "R11"])
-        return Fix(**base, bucket="ae_must_provide", summary=f"Replace {l['product_name']}; it has no successor in the catalogue.", recheck=["R7"])
     if r == "R8":
         return Fix(**base, bucket="ae_must_provide", summary="Get the MCCA signed by the customer and attach it in CPQ.", recheck=["R8"])
     if r == "R9":
         return Fix(**base, bucket="ae_must_provide", summary="Get Legal sign-off for the custom terms and attach it.", recheck=["R9"])
     if r == "R10":
-        l = _line(bundle, issue.bom_id)
+        l = line(bundle, issue.bom_id)
         return Fix(**base, bucket="ae_must_provide", needs_text=True,
                    summary=f"Write a justification for the {issue.facts['discount']:g}% discount on {l['product_name']}.",
                    changes=[{"op": "set_line_text", "bom_id": l["bom_id"], "field": "justification", "text": None}],
@@ -1317,19 +1410,23 @@ def propose(issue: Issue, bundle: dict, catalogue: dict) -> Fix:
                    summary=f"Add a mitigation comment for flag {issue.facts['flag_code']}.",
                    changes=[{"op": "set_flag_mitigation", "flag_id": issue.flag_id, "text": None}],
                    draft_text="Resolved: <what was done and where the evidence is attached>.", recheck=["R11"])
-    raise ValueError(f"No fix builder for rule {r}")
+    raise ValueError(f"Rule {r} is not owned by the Deal checker agent")
+
+
+def run(bundle: dict, catalogue: dict, only: Optional[List[str]] = None, issues: Optional[List[dict]] = None) -> dict:
+    return fixes.run(RULES, propose, bundle, catalogue, only, issues)
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd prototype/backend && .venv/bin/pytest tests/test_deal_health.py -v`
-Expected: 3 passed
+Run: `cd prototype/backend && .venv/bin/pytest tests/test_fix_agents.py -v`
+Expected: 6 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add prototype/backend
-git commit -m "feat(prototype): deal health agent with fix buckets"
+git commit -m "feat(prototype): configuration and deal checker agents with shared fix buckets"
 ```
 
 ---
@@ -1395,6 +1492,16 @@ def test_clean_catalogue_deal_under_limit_is_auto_approved(store, settings, dire
     b["lines"] = [hr]
     d = route(b, [], store.catalogue(), settings, directory, 5)
     assert d.outcome == "auto_approved" and d.chain == []
+
+
+def test_open_warning_flag_blocks_auto_approval(store, settings, directory):
+    b = store.bundle("Q-2025-00033")
+    hr = next(l for l in b["lines"] if l["sku_id"] == "NX-ERP-HR-TNT")
+    flag = {"flag_code": "DHI-OP-002", "severity": "Warning", "status": "Open", "triggered_by_sku": None,
+            "mitigation_comment": "Customer aware"}
+    b["lines"], b["flags"] = [hr], [flag]
+    d = route(b, [], store.catalogue(), settings, directory, 5)
+    assert d.outcome == "human" and any("DHI-OP-002" in r for r in d.reasons)
 
 
 def test_large_deal_adds_cfo_and_board(store, settings, directory):
@@ -1506,6 +1613,11 @@ def route(bundle: dict, issues: List[dict], catalogue: dict, settings, directory
     open_issues = [i for i in issues if i["severity"] in ("red", "amber")]
     if open_issues:
         reasons.append(f"{len(open_issues)} open issue(s) on the quote")
+    active_skus = {l["sku_id"] for l in bundle["lines"]}
+    open_flags = [f for f in bundle.get("flags") or [] if f["status"] == "Open" and f["severity"] in ("Blocker", "Warning")
+                  and (not f["triggered_by_sku"] or f["triggered_by_sku"] in active_skus)]
+    if open_flags:  # spec 5.4: a mitigation comment is enough for R11, not for auto-approval
+        reasons.append(f"{len(open_flags)} DHI flag(s) still open: " + ", ".join(f["flag_code"] for f in open_flags))
     for l in bundle["lines"]:
         sku = catalogue.get(l["sku_id"]) or {}
         if not sku.get("pre_approved_config_eligible"):
@@ -1569,7 +1681,7 @@ def assert_auto_approve_allowed(header: dict, decision: dict, settings) -> None:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd prototype/backend && .venv/bin/pytest tests/test_routing.py -v`
-Expected: 5 passed
+Expected: 6 passed
 
 - [ ] **Step 5: Commit**
 
@@ -1580,12 +1692,12 @@ git commit -m "feat(prototype): routing agent, M365 directory mock and guardrail
 
 ---
 
-### Task 6: Quote Prep agent and sample Excel offers
+### Task 6: Capture agent (was Quote Prep) and sample Excel offers
 
 **Files:**
-- Create: `prototype/backend/app/agents_local/quote_prep.py`, `prototype/backend/scripts/make_sample_offers.py`
+- Create: `prototype/backend/app/agents_local/capture.py`, `prototype/backend/scripts/make_sample_offers.py`
 - Create (generated): `prototype/sample-data/offer-chicago-manufacturing.xlsx`, `prototype/sample-data/offer-munich-tech-upsell.xlsx`
-- Test: `prototype/backend/tests/test_quote_prep.py`
+- Test: `prototype/backend/tests/test_capture.py`
 
 **Interfaces:**
 - Consumes: `DealStore.create_quote`, `DealStore.catalogue`, `DealStore.opportunity` (Task 2).
@@ -1599,13 +1711,13 @@ git commit -m "feat(prototype): routing agent, M365 directory mock and guardrail
 
 - [ ] **Step 1: Write the failing tests**
 
-**`prototype/backend/tests/test_quote_prep.py`**
+**`prototype/backend/tests/test_capture.py`**
 ```python
 from __future__ import annotations
 
 import pytest
 
-from app.agents_local.quote_prep import OfferError, build_quote, parse_offer
+from app.agents_local.capture import OfferError, build_quote, parse_offer
 from app.rules.engine import check
 from scripts.make_sample_offers import CHICAGO, MUNICH, make_offer_bytes
 
@@ -1649,14 +1761,14 @@ def test_unknown_sku(store):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd prototype/backend && .venv/bin/pytest tests/test_quote_prep.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'app.agents_local.quote_prep'`
+Run: `cd prototype/backend && .venv/bin/pytest tests/test_capture.py -v`
+Expected: FAIL with `ModuleNotFoundError: No module named 'app.agents_local.capture'`
 
 - [ ] **Step 3: Write the implementation**
 
-**`prototype/backend/app/agents_local/quote_prep.py`**
+**`prototype/backend/app/agents_local/capture.py`**
 ```python
-"""Quote Prep agent (local stand-in): Excel offer → draft quote. Draft only; nothing is submitted."""
+"""Capture agent (local stand-in): Excel offer → draft quote. Draft only; nothing is submitted."""
 from __future__ import annotations
 
 import datetime as dt
@@ -1789,7 +1901,7 @@ if __name__ == "__main__":
 
 - [ ] **Step 4: Run tests, then generate the offers**
 
-Run: `cd prototype/backend && .venv/bin/pytest tests/test_quote_prep.py -v`
+Run: `cd prototype/backend && .venv/bin/pytest tests/test_capture.py -v`
 Expected: 5 passed
 
 Run: `cd prototype/backend && .venv/bin/python -m scripts.make_sample_offers`
@@ -1822,11 +1934,13 @@ git commit -m "feat(prototype): quote prep agent and synthetic Excel offers"
 
     | Agent | Input | Output |
     |---|---|---|
-    | `compliance` | `{"quote_id", "only"?}` | `{"issues": [Issue dict], "rule_set_version"}` |
-    | `deal_health` | `{"quote_id", "issues"}` | `{"fixes": [Fix dict]}` |
+    | `configuration` | `{"quote_id", "only"?}` or `{"quote_id", "issues"}` | `{"issues", "fixes", "rule_set_version"}` for R3, R4, R6, R7 |
+    | `deal_checker` | same | same, for R1, R5, R8–R11 |
     | `routing` | `{"quote_id", "issues"}` | RouteDecision dict |
-    | `quote_prep` | `{"offer"}` | `{"quote_id"}` |
-    | `explainer` | `{"kind", "data", "polish"?}` | `{"text"}` |
+    | `capture` | `{"offer"}` | `{"quote_id"}` |
+    | `explainer` (skill, not an agent) | `{"kind", "data", "polish"?}` | `{"text"}` |
+
+    With `only`, a checking agent runs the rules tool on its own rules among those listed. With `issues`, it builds fixes for the ones it owns and does not re-check.
 
   - `LocalGateway(store, directory, settings, llm)`
   - `FoundryGateway(endpoint, agent_ids)`: every `invoke` raises `AgentUnavailable` in Phase 1.
@@ -1866,19 +1980,19 @@ from app.gateway.foundry import FoundryGateway, RoutedGateway
 from app.gateway.local import LocalGateway
 
 
-def test_compliance_and_deal_health_through_gateway(gateway):
-    issues = gateway.invoke("compliance", {"quote_id": "Q-2025-00033"})
-    assert issues["rule_set_version"] == "v1"
-    assert {i["key"] for i in issues["issues"]} == {"R3:quote", "R5:BOM-00142", "R7:BOM-00143", "R11:FLAG-00073"}
-    fixes = gateway.invoke("deal_health", {"quote_id": "Q-2025-00033", "issues": issues["issues"]})["fixes"]
-    assert {f["fix_id"] for f in fixes} == {i["key"] for i in issues["issues"]}
-    route = gateway.invoke("routing", {"quote_id": "Q-2025-00033", "issues": issues["issues"]})
+def test_checking_agents_through_gateway(gateway):
+    outs = [gateway.invoke(a, {"quote_id": "Q-2025-00033"}) for a in ("configuration", "deal_checker")]
+    assert all(o["rule_set_version"] == "v1" for o in outs)
+    issues = [i for o in outs for i in o["issues"]]
+    assert {i["key"] for i in issues} == {"R3:quote", "R5:BOM-00142", "R7:BOM-00143", "R11:FLAG-00073"}
+    assert {f["fix_id"] for o in outs for f in o["fixes"]} == {i["key"] for i in issues}
+    route = gateway.invoke("routing", {"quote_id": "Q-2025-00033", "issues": issues})
     assert route["outcome"] == "human"
 
 
 def test_foundry_backend_falls_back_to_local_and_is_audited(store, directory, settings, llm, audit):
-    gw = RoutedGateway(LocalGateway(store, directory, settings, llm), FoundryGateway(None, {}), {"compliance": "foundry"}, audit)
-    out = gw.invoke("compliance", {"quote_id": "Q-2025-00033"})
+    gw = RoutedGateway(LocalGateway(store, directory, settings, llm), FoundryGateway(None, {}), {"deal_checker": "foundry"}, audit)
+    out = gw.invoke("deal_checker", {"quote_id": "Q-2025-00033"})
     assert out["issues"]
     steps = [e["step"] for e in audit.entries()]
     assert steps == ["fallback_to_local"]
@@ -1901,7 +2015,7 @@ def test_llm_client_without_key_is_basic(llm):
 
 
 def test_audit_round_trip(audit):
-    audit.record(actor="agent:compliance", workflow="W1", step="precheck", quote_id="Q1", on_behalf_of="AE-009",
+    audit.record(actor="agent:deal_checker", workflow="W1", step="precheck", quote_id="Q1", on_behalf_of="AE-009",
                  channel="chat", output={"status": "Fix needed"}, rule_set_version="v1", confidence=1.0)
     e = audit.entries(quote_id="Q1")[0]
     assert e["output"] == {"status": "Fix needed"} and e["channel"] == "chat"
@@ -2084,7 +2198,8 @@ class Audit:
 """The one way the orchestrator talks to agents, wherever they run."""
 from __future__ import annotations
 
-AGENTS = ("compliance", "deal_health", "routing", "quote_prep", "explainer")
+AGENTS = ("capture", "configuration", "deal_checker", "routing")  # Phase 1 agents (docs/agents/README.md)
+SKILLS = ("explainer",)  # shared skill, callable through the gateway so it can move to Foundry too
 
 
 class AgentUnavailable(Exception):
@@ -2101,9 +2216,7 @@ class AgentGateway:
 """Local stand-ins for the agents. Used to build and test before any Foundry agent exists, and as the fallback."""
 from __future__ import annotations
 
-from ..agents_local import deal_health, explainer, quote_prep, routing
-from ..rules import engine
-from ..rules.ruleset import RULESET
+from ..agents_local import capture, configuration, deal_checker, explainer, routing
 from .base import AgentGateway
 
 
@@ -2117,21 +2230,19 @@ class LocalGateway(AgentGateway):
             raise KeyError(f"Unknown agent {agent}")
         return handler(payload)
 
-    def _compliance(self, p: dict) -> dict:
-        issues = engine.check(self.store.bundle(p["quote_id"]), self.store.catalogue(), p.get("only"))
-        return {"issues": [i.to_dict() for i in issues], "rule_set_version": RULESET["version"]}
+    def _configuration(self, p: dict) -> dict:
+        return configuration.run(self.store.bundle(p["quote_id"]), self.store.catalogue(), p.get("only"), p.get("issues"))
 
-    def _deal_health(self, p: dict) -> dict:
-        bundle, cat = self.store.bundle(p["quote_id"]), self.store.catalogue()
-        return {"fixes": [deal_health.propose(engine.Issue.from_dict(d), bundle, cat).to_dict() for d in p["issues"]]}
+    def _deal_checker(self, p: dict) -> dict:
+        return deal_checker.run(self.store.bundle(p["quote_id"]), self.store.catalogue(), p.get("only"), p.get("issues"))
 
     def _routing(self, p: dict) -> dict:
         decision = routing.route(self.store.bundle(p["quote_id"]), p["issues"], self.store.catalogue(),
                                  self.settings, self.directory, self.store.median_approval_days())
         return decision.to_dict()
 
-    def _quote_prep(self, p: dict) -> dict:
-        return {"quote_id": quote_prep.build_quote(self.store, p["offer"])}
+    def _capture(self, p: dict) -> dict:
+        return {"quote_id": capture.build_quote(self.store, p["offer"])}
 
     def _explainer(self, p: dict) -> dict:
         text = explainer.render(p["kind"], p["data"])
@@ -2286,6 +2397,19 @@ def test_confirm_applies_only_after_token_and_rechecks_only_affected(engine, sto
     assert len(applied) == 3 and all(e["confirmed_by"] == LARS for e in applied)
 
 
+def test_line_fix_after_rephase_rechecks_phasing(engine):
+    # Rephase first, then swap and remove in a second confirm: Year 1 drops to about 43%, so phasing must come back.
+    card = engine.propose_fix(LARS, HERO, ["R3:quote"])
+    wid = engine.confirm(LARS, card["run_id"], card["token"])["quote_id"]
+    keys = {i["rule_id"]: i["key"] for i in engine.precheck(LARS, wid)["issues"]}
+    assert "R3" not in keys
+    card = engine.propose_fix(LARS, wid, [keys["R7"], keys["R5"]])
+    after = engine.confirm(LARS, card["run_id"], card["token"], reason="Customer doesn't need AI capacity in year 1")
+    assert "R3" in after["rechecked"]
+    phasing = [i for i in after["issues"] if i["rule_id"] == "R3"]
+    assert phasing and phasing[0]["fix"]["bucket"] == "suggested"
+
+
 def test_confirm_refuses_wrong_token_or_user(engine, audit):
     card = engine.propose_fix(LARS, HERO, ["R3:quote"])
     with pytest.raises(GuardrailError):
@@ -2437,11 +2561,13 @@ import datetime as dt
 import json
 from typing import Dict, List, Optional
 
-from ..agents_local import quote_prep
+from ..agents_local import capture
+from ..agents_local.fixes import OWNER
 from ..guardrails import (GuardrailError, assert_auto_approve_allowed, assert_opp_owner, assert_owner, new_token)
 from ..rules.ruleset import RULESET
 
 READY, FIX_NEEDED, NEEDS_APPROVAL = "Ready", "Fix needed", "Needs approval"
+CHECKERS = ("configuration", "deal_checker")  # independent: may fan out in parallel later (spec 4.4)
 
 REASON_RULES = {
     "DATA_ERROR": ["R1"], "MISSING_MCCA": ["R8"], "DHI_FLAG_UNRESOLVED": ["R11"],
@@ -2468,12 +2594,17 @@ class WorkflowEngine:
         self.bus, self.directory, self.settings = bus, directory, settings
 
     # ---- shared ----------------------------------------------------------
+    def _check(self, quote_id: str, only: Optional[List[str]] = None) -> List[dict]:
+        return [i for a in CHECKERS for i in self.gateway.invoke(a, {"quote_id": quote_id, "only": only})["issues"]]
+
+    def _fixes(self, quote_id: str, issues: List[dict]) -> List[dict]:
+        return [f for a in CHECKERS for f in self.gateway.invoke(a, {"quote_id": quote_id, "issues": issues})["fixes"]]
+
     def assess(self, quote_id: str, only: Optional[List[str]] = None) -> dict:
-        comp = self.gateway.invoke("compliance", {"quote_id": quote_id, "only": only})
-        return self._complete(quote_id, comp["issues"], comp["rule_set_version"])
+        return self._complete(quote_id, self._check(quote_id, only), RULESET["version"])
 
     def _complete(self, quote_id: str, issues: List[dict], version: str) -> dict:
-        fixes = self.gateway.invoke("deal_health", {"quote_id": quote_id, "issues": issues})["fixes"]
+        fixes = self._fixes(quote_id, issues)
         route = self.gateway.invoke("routing", {"quote_id": quote_id, "issues": issues})
         return {"issues": issues, "fixes": fixes, "route": route, "rule_set_version": version}
 
@@ -2505,7 +2636,7 @@ class WorkflowEngine:
         assert_owner(self.store, user_id, quote_id)
         a = self.assess(quote_id)
         card = self._issues_card(quote_id, a)
-        self.audit.record(actor="agent:compliance", on_behalf_of=user_id, channel=channel, workflow="W1", step="precheck",
+        self.audit.record(actor="orchestrator", on_behalf_of=user_id, channel=channel, workflow="W1", step="precheck",
                           quote_id=quote_id, output={"status": card["status"], "issues": [i["key"] for i in a["issues"]]},
                           rule_set_version=a["rule_set_version"], confidence=1.0)
         return card
@@ -2529,7 +2660,7 @@ class WorkflowEngine:
              dt.datetime.now().isoformat(timespec="seconds")),
         )
         self.store.conn.commit()
-        self.audit.record(actor="agent:deal_health", on_behalf_of=user_id, channel=channel, workflow="W2", step="proposed",
+        self.audit.record(actor="orchestrator", on_behalf_of=user_id, channel=channel, workflow="W2", step="proposed",
                           quote_id=quote_id, output=payload["fix_ids"], rule_set_version=a["rule_set_version"], confidence=1.0)
         items = [{k: f[k] for k in ("fix_id", "summary", "eur_effect", "needs_text", "needs_reason", "draft_text")} for f in applicable]
         return {"type": "confirm", "run_id": run_id, "token": token, "quote_id": quote_id, "items": items,
@@ -2558,7 +2689,7 @@ class WorkflowEngine:
 
         working_id, id_map = self.store.ensure_working(quote_id)
         if working_id != quote_id:
-            self.audit.record(actor="agent:deal_health", on_behalf_of=user_id, channel=channel, workflow="W2",
+            self.audit.record(actor="orchestrator", on_behalf_of=user_id, channel=channel, workflow="W2",
                               step="working_version_created", quote_id=working_id, input={"source_quote_id": quote_id},
                               confirmed_by=user_id)
         applied, rechecks = [], set()
@@ -2574,7 +2705,7 @@ class WorkflowEngine:
                 changes = [self._fill(_remap_ids(c, id_map), text) for c in f["changes"]]
             for c in changes:
                 self.store.apply_change(working_id, c)
-            self.audit.record(actor="agent:deal_health", on_behalf_of=user_id, channel=channel, workflow="W2",
+            self.audit.record(actor=f"agent:{OWNER[f['rule_id']]}", on_behalf_of=user_id, channel=channel, workflow="W2",
                               step="fix_applied", quote_id=working_id, input={"fix_id": f["fix_id"], "changes": changes},
                               output={"summary": f["summary"], "eur_effect": f["eur_effect"]},
                               rule_set_version=RULESET["version"], confidence=1.0, confirmed_by=user_id, reason=text)
@@ -2583,7 +2714,7 @@ class WorkflowEngine:
         self.store.conn.commit()
 
         # Re-run only the affected rules; keep the earlier results for the rest.
-        new_issues = self.gateway.invoke("compliance", {"quote_id": working_id, "only": sorted(rechecks)})["issues"]
+        new_issues = self._check(working_id, sorted(rechecks))
         kept = []
         for issue in payload["issues"]:
             if issue["rule_id"] not in rechecks:
@@ -2597,10 +2728,10 @@ class WorkflowEngine:
         })
 
     def _fresh_fix(self, quote_id: str, rule_id: str) -> Optional[dict]:
-        issues = self.gateway.invoke("compliance", {"quote_id": quote_id, "only": [rule_id]})["issues"]
+        issues = self._check(quote_id, [rule_id])
         if not issues:
             return None
-        return self.gateway.invoke("deal_health", {"quote_id": quote_id, "issues": issues})["fixes"][0]
+        return self._fixes(quote_id, issues)[0]
 
     @staticmethod
     def _fill(change: dict, text: Optional[str]) -> dict:
@@ -2672,12 +2803,12 @@ class WorkflowEngine:
     # ---- W3 offer → quote ------------------------------------------------
     def offer_to_quote(self, user_id: str, content: bytes, channel: str = "gui") -> dict:
         try:
-            offer = quote_prep.parse_offer(content)
+            offer = capture.parse_offer(content)
             assert_opp_owner(self.store, user_id, offer["opp_id"])
-            quote_id = self.gateway.invoke("quote_prep", {"offer": offer})["quote_id"]
-        except quote_prep.OfferError as e:
+            quote_id = self.gateway.invoke("capture", {"offer": offer})["quote_id"]
+        except capture.OfferError as e:
             raise WorkflowError(str(e))
-        self.audit.record(actor="agent:quote_prep", on_behalf_of=user_id, channel=channel, workflow="W3",
+        self.audit.record(actor="agent:capture", on_behalf_of=user_id, channel=channel, workflow="W3",
                           step="draft_created", quote_id=quote_id, input={"opp_id": offer["opp_id"], "lines": len(offer["lines"])},
                           confirmed_by=user_id, reason="Seller uploaded the offer")
         card = self.precheck(user_id, quote_id, channel)
@@ -2691,12 +2822,12 @@ class WorkflowEngine:
         if h["quote_status"] != "Rejected":
             raise WorkflowError(f"{quote_id} wasn't rejected (status: {h['quote_status']}).")
         comments = [e["comment_text"] for e in self.store.events(quote_id) if e["event_type"] == "Rejected" and e["comment_text"]]
-        issues = self.gateway.invoke("compliance", {"quote_id": quote_id})["issues"]
+        issues = self._check(quote_id)
         data = {"quote_id": quote_id, "version": int(h["quote_version"]), "reason_code": h["rejection_reason_code"],
                 "comments": comments, "caught_by": [i["title"] for i in issues if i["severity"] == "red"],
                 "matching_rules": REASON_RULES.get(h["rejection_reason_code"] or "", [])}
         text = self.gateway.invoke("explainer", {"kind": "rejection", "data": data, "polish": True})["text"]
-        self.audit.record(actor="agent:explainer", on_behalf_of=user_id, channel=channel, workflow="W5",
+        self.audit.record(actor="agent:deal_checker", on_behalf_of=user_id, channel=channel, workflow="W5",
                           step="explained", quote_id=quote_id, output=data)
         return {"type": "text", "quote_id": quote_id, "text": text}
 
@@ -2725,7 +2856,7 @@ class WorkflowEngine:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd prototype/backend && .venv/bin/pytest tests/test_workflows.py -v`
-Expected: 11 passed
+Expected: 12 passed
 
 - [ ] **Step 5: Commit**
 
@@ -3501,7 +3632,7 @@ Expected: 1 passed. If it fails, the failing step names the broken workflow; fix
 - [ ] **Step 3: Run the whole backend suite**
 
 Run: `cd prototype/backend && .venv/bin/pytest -q`
-Expected: 54 passed.
+Expected: 59 passed.
 
 - [ ] **Step 4: Commit**
 
@@ -4388,7 +4519,7 @@ Open http://localhost:5173 and sign in as Lars Brandt.
 - No LLM key: the app runs in **basic mode** (keyword routing, template text). The demo path works fully.
 - With a key: `export ANTHROPIC_API_KEY=…` in your own shell before starting the backend (never commit it).
 - Kill switch: `AGENTS_ENABLED=false` makes the workspace read-only.
-- Agents are local stand-ins behind `AgentGateway`. Microsoft Foundry agents plug in later via `AGENT_BACKENDS=explainer=foundry,…`.
+- Agents are local stand-ins behind `AgentGateway`. Microsoft Foundry agents plug in later via `AGENT_BACKENDS=deal_checker=foundry,…`.
 
 ## Test
 
@@ -4423,6 +4554,6 @@ git commit -m "docs(prototype): run instructions and status"
 
 - Agent specs (`docs/agents/`) and the Foundry deployment, credentials and model choices. They come later; `FoundryGateway` is the seam.
 - The Azure deployment in spec 4.5 (Static Web Apps, Container Apps or a Foundry hosted agent, Azure SQL, Azure Function rules tool, Teams publish). It gets its own plan once Phase 1 runs locally.
-- Running Deal Health and Routing in parallel inside W1. The contracts allow it; Phase 1 keeps them sequential.
+- Running Configuration and Deal checker in parallel inside W1. The contracts allow it; Phase 1 keeps them sequential.
 - Phase 2–4 screens (Mia, Priya, Sasha, renewals).
 - The ServiceNow mock: no Phase 1 workflow raises a ticket. It's added when a workflow needs it.
