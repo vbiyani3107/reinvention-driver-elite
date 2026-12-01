@@ -2582,7 +2582,7 @@ class FoundryGateway(AgentGateway):
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd prototype/backend && .venv/bin/pytest tests/test_gateway.py -v`
-Expected: 10 passed
+Expected: 14 passed
 
 - [ ] **Step 5: Commit**
 
