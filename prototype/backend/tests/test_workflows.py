@@ -126,3 +126,11 @@ def test_ooo_nudges_and_reroute(engine, bus, store):
     assert bus.tasks(LARS)[-1]["kind"] == "approver_ooo"
     engine.reroute(LARS, wid, "APPR-002")
     assert store.quote(wid)["first_approver_id"] == "APPR-002"
+
+
+def test_an_older_confirmation_expires_once_another_is_applied(engine):
+    older = engine.propose_fix(LARS, HERO, ["R3:quote"])
+    newer = engine.propose_fix(LARS, HERO, ["R3:quote", "R7:BOM-00143", "R5:BOM-00142"])
+    engine.confirm(LARS, newer["run_id"], newer["token"], texts={"R5:BOM-00142": "Customer doesn't need AI capacity in year 1"})
+    with pytest.raises(WorkflowError, match="expired"):
+        engine.confirm(LARS, older["run_id"], older["token"])
