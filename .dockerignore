@@ -1,0 +1,10 @@
+*
+!data/appendix-sample-data
+!prototype/sample-data
+!prototype/backend/requirements.txt
+!prototype/backend/app
+!prototype/frontend
+prototype/frontend/node_modules
+prototype/frontend/dist
+**/__pycache__
+**/.env*
