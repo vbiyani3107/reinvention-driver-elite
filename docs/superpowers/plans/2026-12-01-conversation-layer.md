@@ -10,7 +10,16 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-01-conversation-layer-design.md`
 
-**Execution rule:** one fresh subagent per task, strictly in order (Task 1 → 7), never in parallel. Start a task only after the previous one is reviewed and committed. Each task builds on the one before, so running them out of order leaves half-built files behind.
+**Execution rule:** one fresh subagent per task, in the waves below. Tasks in the same wave touch different files and need nothing from each other, so they may run at the same time. A wave starts only after every task in the previous wave is reviewed and committed. Everything runs in one session, one worktree and one branch. Subagents don't commit: the coordinating session reviews each one and commits it, so no merging is needed and no half-built files are left behind.
+
+| Wave | Tasks (parallel within a wave) | Needs | Files each task owns |
+|---|---|---|---|
+| A | Task 1 · Task 7 | none | T1: pytest.ini, `orchestrator/` package skeleton, `ports.py`, `intents.toml`, `catalogue.py`, `tests/` fakes and conftest · T7: `docs/agents/orchestrator.md`, `docs/agents/renewal.md` |
+| B | Task 2 · Task 3 | Task 1 | T2: `understand.py`, `test_understand.py` · T3: `policy.py`, `test_policy.py` |
+| C | Task 4 | Tasks 2 and 3 | `service.py`, `test_service.py` |
+| D | Task 5 · Task 6 | Task 4 | T5: `test_queue.py` (and `service.py` if a fix is needed) · T6: `utterances.toml`, `test_utterances.py` (and `intents.toml` keywords if needed) |
+
+Seven tasks become four rounds. Run the full suite (`.venv/bin/pytest tests/conversation -q`) at the end of every wave.
 
 ## Global Constraints
 
