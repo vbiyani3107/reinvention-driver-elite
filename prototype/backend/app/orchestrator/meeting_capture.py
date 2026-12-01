@@ -11,7 +11,7 @@ import json
 import re
 from typing import Callable, Dict, List, Optional, Tuple
 
-from ..agents_fallback.meeting_extract import agent_payload, fallback_extract, validate
+from ..agents_fallback.meeting_extract import agent_payload, fallback_extract, fill_gaps, validate
 from ..agents_fallback.meeting_fields import LEGAL_SUFFIXES, STAGE_ORDER, match_accounts, normalise, parse_header
 from ..agents_fallback.meeting_text import MeetingTextError, number_lines, read_summary_file
 from ..guardrails import GuardrailError, new_token
@@ -108,7 +108,8 @@ class MeetingCapture:
         cat, opps = e.store.catalogue(), e.store.opportunities()
         reply = e.gateway.extract("capture", "extract_offer", agent_payload(lines, cat, header.meeting_date))
         gateway = "foundry" if reply else "fallback"
-        proposal = validate(reply or fallback_extract(lines, cat, opps), lines, cat, header.meeting_date, self.today())
+        proposal = validate(fill_gaps(reply, fallback_extract(lines, cat, opps)), lines, cat, header.meeting_date,
+                            self.today())
         account = proposal["account"]
         match = match_accounts(account["value"] if account["status"] == "filled" else None, opps)
 

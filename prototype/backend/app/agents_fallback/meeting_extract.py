@@ -203,6 +203,18 @@ def fallback_extract(lines: List[str], catalogue: Dict[str, dict], opportunities
     return {"account": account, "products": products, "term_years": term_years, "contract_start": contract_start}
 
 
+def fill_gaps(reply: Optional[dict], fallback: dict) -> dict:
+    """The agent may leave out a top-level field it finds unclear (an ambiguous account, for example).
+    The plain-code reading fills only those gaps; validate() still checks every value against its line."""
+    if not reply:
+        return fallback
+    merged = dict(reply)
+    for key in ("account", "term_years", "contract_start"):
+        if merged.get(key) is None:
+            merged[key] = fallback.get(key)
+    return merged
+
+
 # ---- field checks (addendum §4) ------------------------------------------------------------------
 
 def _field(value=None, line: Optional[int] = None, text: Optional[str] = None, status: str = "blank",
