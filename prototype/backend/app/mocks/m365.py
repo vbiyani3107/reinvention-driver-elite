@@ -5,7 +5,7 @@ import datetime as dt
 import json
 import sqlite3
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 class Directory:
@@ -16,6 +16,16 @@ class Directory:
         self.people: Dict[str, dict] = data["people"]
         self.market_units: Dict[str, dict] = data["market_units"]
         self.outbox: List[dict] = []
+
+    def user(self, user_id: str) -> Optional[dict]:
+        return next((u for u in self.users if u["user_id"] == user_id), None)
+
+    def is_read_only(self, user_id: str) -> bool:
+        return bool((self.user(user_id) or {}).get("read_only"))
+
+    def persona(self, user_id: str) -> str:
+        """The chat persona: "qe" for the read-only tester sign-in, "ae" for everyone else in Phase 1."""
+        return "qe" if self.is_read_only(user_id) else "ae"
 
     def market_unit(self, geography: str) -> dict:
         return self.market_units.get(geography) or self.market_units["DACH"]

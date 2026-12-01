@@ -18,7 +18,7 @@ samples = ["approve it for me"]
 name = "explain_rejection"
 label = "explain"
 description = "Why a quote version was rejected."
-personas = ["ae"]
+personas = ["ae", "qe"]
 slots = { quote = "required", version = "optional" }
 writes = false
 workflow = "W5"
@@ -222,7 +222,7 @@ samples = ["turn my offer into a quote"]
 name = "precheck"
 label = "check"
 description = "Pre-check a quote: will it pass, what are the issues."
-personas = ["ae"]
+personas = ["ae", "qe"]
 slots = { quote = "required", version = "optional" }
 writes = false
 workflow = "W1"
