@@ -176,7 +176,12 @@ A `workflow_runs` row with `workflow = 'W3'`, `quote_id = NULL`, `status = 'awai
 
 - **Title:** the first non-blank line (a leading `#` is dropped).
 - **Labelled lines:** `Date:` / `Meeting date:`, `Attendees:` / `Participants:` (split on `;` or `,`), `Organizer:` / `Host:` / `Seller:`.
-- **Source:** `copilot` if "Copilot" or "recap" appears in the first five lines; otherwise `seller_notes`. The seller's choice in the GUI, or in the card, wins.
+- **Source:**
+  - `seller_notes` if the first line starts with "My notes", "Notes" or "Here are my notes", or the first five lines say "no Copilot", "declined Copilot" or "without Copilot";
+  - otherwise `copilot` if "Copilot" or "recap" appears in the first five lines;
+  - otherwise `seller_notes`.
+
+  The seller's choice in the GUI, or in the card, wins.
 - **Seller:** always the signed-in user. A different organizer name is kept as text only.
 
 ### 6.4 Provenance (QE 6)
