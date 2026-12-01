@@ -1,0 +1,65 @@
+Quote-to-Approval Cycle Time | 9.2 -> 4.0 | med 7.1 top 3.8 days
+First-Pass Approval Rate | 54.0 -> 80.0 | med 68.0 top 87.0 %
+Time-to-Quote from Opportunity Creation | 3.8 -> 1.5 | med 2.9 top 1.2 days
+Auto-Approval Rate | 12.0 -> 35.0 | med 22.0 top 41.0 %
+Median Re-submissions per Quote | 1.8 -> 0.5 | med 1.1 top 0.3 count
+Number of Approvals per Quote Revision | Deduce from data -> Participant-defined | med 1.3 top 1.0 count
+Deal Approval-related Renewal Churn (ACV) | 4.1 -> 1.0 | med 2.3 top 0.8 %
+AE Time Spent on Quote Administration | 6.4 -> 2.5 | med 4.2 top 1.9 hours per deal
+FBS Cost per Quote | 380.0 -> 150.0 | med 240.0 top 110.0 EUR
+Approval Bypass Rate | 3.4 -> 1.0 | med 1.8 top 0.6 % of total deals
+Quarter-End Approval Backlog | 38.0 -> 20.0 | med 29.0 top 18.0 % of deals closing in final 3 days of quarter
+Revenue from Subscription and Consumption Licenses | 20.0 -> 80.0 | med 54.0 top 78.0 % of total software revenue
+ASC 606-Compliant Quotes at Submission | Not tracked -> 100.0 | med 71.0 top 95.0 %
+Opportunity Win Rate (All Motions) | Deduce from data -> Participant-defined | med 24.0 top 38.0 %
+Number of Quote Revisions per Opportunity | Deduce from data -> Participant-defined | med 1.4 top 0.8 count
+Average Deal Value — Net New | Deduce from data -> Participant-defined | med 185000.0 top 340000.0 EUR ACV
+Average Deal Value — Renewal | Deduce from data -> Participant-defined | med 142000.0 top 265000.0 EUR ACV
+ARR at Risk from Approval-Related Delays (Estimated) | 25000000.0 -> 5000000.0 | med 14000000.0 top 5000000.0 EUR
+
+quote status Counter({'Rejected': 49, 'Approved': 18, 'Submitted': 13, 'Draft': 5})
+opps with quotes 48 versions/opp mean 1.77 max 4 dist Counter({1: 33, 4: 8, 3: 6, 2: 1}) max version no 4
+rejection reasons Counter({'DATA_ERROR': 11, 'MISSING_MCCA': 8, 'DHI_FLAG_UNRESOLVED': 8, 'PHASING_NONCOMPLIANT': 7, 'NONSTANDARD_TC': 6, 'MISSING_JUSTIFICATION': 5, 'PRICE_BELOW_LEP': 2, 'APPROVER_ESCALATION': 2})
+license quotes Counter({'Subscription': 46, 'Subscription+Overage': 27, 'Consumption': 6, 'Perpetual': 6})
+t&c Counter({'Standard': 61, 'MCCA Fallback': 14, 'Custom': 10})
+approvals/version mean 1.47 median 1.0 max 4.0
+Approved 18 appr/ver 1.89 days 10.17 ml 0.53 flags 1.56
+Rejected 49 appr/ver 1.86 days 9.57 ml 0.53 flags 2.98
+Submitted 13 appr/ver 0.0 days 24.46 ml 0.62 flags 1.92
+v1 decided 33 approved share 0.33
+ tc Custom 8 appr 0.38
+ tc Standard 50 appr 0.24
+ tc MCCA Fallback 9 appr 0.33
+ml>=.8 12 approved 0.33
+ml<.5 34 approved 0.32
+zero-flag rejected 8 of 49
+
+flags [('DHI-C-003', 38), ('DHI-C-005', 27), ('DHI-C-002', 22), ('DHI-C-007', 21), ('DHI-C-001', 20), ('DHI-C-008', 13), ('DHI-C-006', 12), ('DHI-AB-001', 5), ('DHI-SV-001', 5), ('DHI-OP-001', 4), ('DHI-OP-002', 4), ('DHI-SV-002', 3)]
+sev Counter({'Blocker': 104, 'Warning': 70}) status Counter({'Mitigated': 76, 'Open': 63, 'Accepted': 22, 'Waived': 13})
+approved quotes w/ open or waived blocker 1 of approved 18
+flags with empty mitigation 76
+approver comment samples [('', 59), ('DHI-C-007: SSP missing for Consumption line. Required for ASC 606 compliance. Attach SSP schedule.', 13), ('DHI-C-003: AI capacity unit not justified in submission notes. Add customer confirmation.', 10), ('T&C clause 8.3 is non-standard and requires Legal sign-off. Please obtain before resubmission.', 9), ('Needs more detail on the business case.', 8), ('Please address the flagged items.', 8)]
+
+bom 355 lep noncompl 14 auto 45 auto removal req 7
+cons/overage lines 82 no SSP 17
+lifecycle Counter({'Active': 340, 'Sunset Notice': 10, 'Deprecated': 5})
+acv share by license {'Subscription': 0.34, 'Consumption': 0.37, 'Perpetual': 0.06, 'Subscription+Overage': 0.23} total bom acv 28695406
+
+events Counter({'Rejected': 82, 'Submitted': 80, 'Comment Added': 54, 'Approved': 43, 'Resubmitted': 37, 'Escalated': 4})
+roles Counter({'First Approver': 183, 'AE': 117})
+ooo 13
+reject comments [('', 33), ('SSP for Consumption line not documented. Required for ASC 606 compliance. Attach SSP schedule.', 11), ('Auto-attached AI unit (NX-AI-CAP-STD) must have explicit customer acceptance documented.', 7), ('DHI-C-007 flag is open. SSP allocation required for this deal structure before approval.', 7), ('Business justification for discount >35% is absent. Attach margin analysis.', 5), ('Please clarify the discount rationale.', 3), ('Please confirm entitlement details.', 1), ('Check auto-attached units.', 1)]
+approver actions/quote mean 1.93 max 5
+escalations [('Escalated to Board for high-value deal approval.', 4)]
+
+stages Counter({'Approval': 40, 'Closed Won': 32, 'Qualification': 16, 'Proposal': 13, 'Negotiation': 12, 'Closed Lost': 7})
+win overall 0.82 39
+motion {'Renewal': (0.83, 12), 'Net New': (0.82, 11), 'Upsell': (1.0, 6), 'Cross-sell': (0.83, 6), 'Restructure': (0.5, 4)}
+seg {'Enterprise': (0.81, 26), 'Corporate': (0.85, 13)}
+geo {'Nordics': (0.67, 3), 'DACH': (0.89, 18), 'Benelux': (0.75, 4), 'ANZ': (1.0, 3), 'North America': (0.73, 11)}
+est acv by motion {'Restructure': 1708757, 'Renewal': 1236703, 'Net New': 1454500, 'Upsell': 919454, 'Cross-sell': 1646243} pipeline total 161127638
+fbs assigned Counter({'True': 97, 'False': 23})
+
+renewals 48 hi risk 8 arr 6388997 hi risk no CRE 7 arr 6155615 total renew arr 52193900
+low adopt<0.4 & price inc>7 9
+skus 66 pre-approved eligible 24 ssp missing 20 license Counter({'Subscription': 40, 'Consumption': 10, 'Subscription+Overage': 8, 'Perpetual': 8}) lifecycle Counter({'Active': 57, 'Deprecated': 5, 'Sunset Notice': 3, 'Direct': 1})

@@ -1,0 +1,1365 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nexlara Deal Approval Playbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: a case-file workbook. One reading column, wide bands for maps and tables, a sticky section index. */
+:root{
+  --bg:#f7f6fb; --surface:#ffffff; --ink:#1b1630; --muted:#5e5875; --line:#dedbe9;
+  --accent:#6d1fd1; --accent-soft:#efe6fd; --accent-ink:#ffffff;
+  --bad:#b4233c; --bad-soft:#fbe9ec; --good:#137a4e; --good-soft:#e3f4eb; --warn:#9a5b00; --warn-soft:#fdf1dc;
+  --display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body:"Public Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13101d; --surface:#1c1829; --ink:#ece9f6; --muted:#a59fbd; --line:#332d47;
+  --accent:#b58cff; --accent-soft:#2b2145; --accent-ink:#13101d;
+  --bad:#ff7d93; --bad-soft:#3a1a24; --good:#5fd49c; --good-soft:#15301f; --warn:#f2b55a; --warn-soft:#352612;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13101d; --surface:#1c1829; --ink:#ece9f6; --muted:#a59fbd; --line:#332d47;
+  --accent:#b58cff; --accent-soft:#2b2145; --accent-ink:#13101d;
+  --bad:#ff7d93; --bad-soft:#3a1a24; --good:#5fd49c; --good-soft:#15301f; --warn:#f2b55a; --warn-soft:#352612;
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 80px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(2rem,5vw,3.25rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(1.5rem,3vw,2rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.125rem;font-weight:700}
+p{margin:0;max-width:68ch}
+.eyebrow{font:700 .75rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.muted{color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* hero */
+header.hero{display:grid;gap:18px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+.hero .lede{font-size:1.15rem;color:var(--muted)}
+.caveat{font-size:.9rem;background:var(--warn-soft);color:var(--ink);padding:12px 14px;border-radius:6px;max-width:none}
+.caveat strong{color:var(--warn)}
+
+/* index */
+nav.index{position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
+  display:flex;gap:4px 18px;flex-wrap:wrap;padding-block:12px;font:500 .8rem/1.4 var(--mono)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);z-index:10;background:var(--bg)}
+nav.index a{text-decoration:none;color:var(--muted);white-space:nowrap}
+@media (max-width:700px){nav.index{flex-wrap:nowrap;overflow-x:auto}}
+nav.index a:hover{color:var(--accent)}
+nav.index b{color:var(--accent);font-weight:700}
+
+section{display:grid;gap:20px;padding-block:48px 8px;scroll-margin-top:56px}
+.sec-head{display:grid;gap:8px}
+
+/* KPI table */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.kpi{background:var(--surface);padding:14px 16px;display:grid;gap:6px;align-content:start}
+.kpi .k{font-size:.8rem;color:var(--muted);line-height:1.3}
+.kpi .v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font:700 1.2rem/1 var(--mono);font-variant-numeric:tabular-nums}
+.kpi .from{color:var(--bad)} .kpi .to{color:var(--good)} .kpi .arr{color:var(--muted);font-weight:500}
+
+/* flow map */
+.flow-box{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.flow-box .flow{display:flex;gap:0;min-width:900px;align-items:stretch}
+.step{flex:1;display:grid;gap:6px;align-content:start;padding:12px;border-top:4px solid var(--accent);background:var(--accent-soft);position:relative;margin-right:14px}
+.step:last-child{margin-right:0}
+.step:not(:last-child)::after{content:"";position:absolute;right:-12px;top:22px;border:6px solid transparent;border-left:8px solid var(--muted)}
+.step .t{font:700 .78rem/1.2 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.step .d{font-size:.85rem;line-height:1.4}
+.step .sys{font:500 .72rem/1.2 var(--mono);color:var(--muted)}
+.pain{display:inline-block;font:600 .72rem/1.3 var(--body);background:var(--bad-soft);color:var(--bad);padding:3px 6px;border-radius:4px}
+.flow-box .loop{min-width:900px;margin-top:14px;border:2px dashed var(--bad);border-top:none;border-radius:0 0 10px 10px;height:26px;margin-inline:8% 4%;position:relative}
+.flow-box .loop span{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);background:var(--surface);color:var(--bad);font:700 .78rem/1.2 var(--mono);padding:0 8px;white-space:nowrap}
+
+/* generic table */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:.92rem}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:none}
+th{font:700 .72rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+td.today{color:var(--ink)} td.future{color:var(--ink)}
+td b{font-weight:700}
+.tag{display:inline-block;font:700 .68rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:4px 6px;border-radius:4px;white-space:nowrap}
+.tag.data{background:var(--accent-soft);color:var(--accent)}
+.tag.rules{background:var(--warn-soft);color:var(--warn)}
+.tag.flow{background:var(--bad-soft);color:var(--bad)}
+.tag.people{background:var(--good-soft);color:var(--good)}
+
+/* personas */
+.personas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.persona{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;gap:12px;align-content:start;min-width:0}
+.persona .role{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.persona dl{margin:0;display:grid;gap:10px}
+.persona dt{font:700 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.persona dt.p{color:var(--bad)} .persona dt.g{color:var(--good)} .persona dt.j{color:var(--accent)}
+.persona dd{margin:4px 0 0;font-size:.92rem;line-height:1.5}
+.hmw{font-style:italic;border-top:1px solid var(--line);padding-top:10px;font-size:.92rem}
+
+/* root causes */
+.causes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.cause{display:grid;gap:8px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;align-content:start}
+.cause ul{margin:0;padding-left:18px;font-size:.9rem;display:grid;gap:4px}
+.cause .moves{font:500 .75rem/1.4 var(--mono);color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+
+/* principles */
+.principles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 28px;counter-reset:p}
+.principle{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding-block:12px;border-top:1px solid var(--line)}
+.principle::before{counter-increment:p;content:counter(p);grid-row:span 2;font:800 1.6rem/1 var(--display);color:var(--accent)}
+.principle p{font-size:.92rem;color:var(--muted)}
+
+/* value tree */
+.vtree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.vcol{display:grid;gap:10px;align-content:start;padding:16px;border-right:1px solid var(--line)}
+.vcol:last-child{border-right:none}
+.vcol h3{font:700 .72rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.vcell{font-size:.88rem;line-height:1.4;padding:10px;border-radius:6px;background:var(--bg)}
+.vcol.money .vcell{background:var(--good-soft)}
+@media (max-width:760px){.vtree{grid-template-columns:1fr}.vcol{border-right:none;border-bottom:1px solid var(--line)}.vcol:last-child{border-bottom:none}}
+
+.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.bank > div{padding:16px;border-radius:8px;display:grid;gap:8px;align-content:start}
+.bank .hard{background:var(--good-soft)} .bank .soft{background:var(--warn-soft)} .bank .risk{background:var(--accent-soft)}
+.bank h3{font-size:1rem}
+.bank p{font-size:.9rem}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+@media (max-width:760px){.calc{grid-template-columns:1fr}}
+.inputs{display:grid;gap:14px;align-content:start}
+.inputs label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.inputs input{font:600 1rem var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.outs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:6px;overflow:hidden;align-content:start}
+.out{background:var(--bg);padding:14px;display:grid;gap:4px}
+.out .v{font:700 1.4rem/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.out .k{font-size:.8rem;color:var(--muted)}
+.out.wide{grid-column:1/-1;background:var(--good-soft)}
+.out.wide .v{color:var(--good)}
+
+/* prioritisation */
+.slices{display:grid;gap:10px}
+.slice{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,90px);gap:12px;align-items:center;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.slice.top{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.slice .name{font-weight:600;font-size:.95rem} .slice .name small{display:block;font-weight:400;color:var(--muted);font-size:.82rem}
+.dots{font:700 .9rem/1 var(--mono);letter-spacing:2px;color:var(--accent);white-space:nowrap}
+.dots i{color:var(--line);font-style:normal}
+.slice-head{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,90px);gap:12px;padding:0 14px;font:700 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:560px){.slice,.slice-head{grid-template-columns:minmax(0,1fr) repeat(3,58px);gap:6px}.dots{letter-spacing:0;font-size:.75rem}}
+
+/* team */
+.pod{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.member{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:8px;align-content:start}
+.member .who{font:800 1.05rem/1.2 var(--display)}
+.member ul{margin:0;padding-left:16px;font-size:.86rem;display:grid;gap:4px}
+.member .owns{font:500 .72rem/1.4 var(--mono);color:var(--accent);border-top:1px solid var(--line);padding-top:8px}
+
+.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tname{padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);display:grid;gap:4px}
+.tname b{font:800 1.25rem/1.1 var(--display)}
+.tname span{font-size:.85rem;color:var(--muted)}
+.tname.pick{background:var(--accent);border-color:var(--accent)}
+.tname.pick b,.tname.pick span{color:var(--accent-ink)}
+
+.story{display:grid;gap:0;border-left:2px solid var(--accent);margin-left:6px}
+.beat{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:10px 0 10px 18px;position:relative}
+.beat::before{content:"";position:absolute;left:-7px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.beat .when{font:700 .75rem/1.6 var(--mono);color:var(--muted)}
+@media (max-width:560px){.beat{grid-template-columns:1fr;gap:2px}}
+
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 24px;margin:0;padding-left:20px;font-size:.92rem}
+/* story */
+.thesis{font:700 clamp(1.4rem,3vw,2rem)/1.25 var(--display);letter-spacing:-.01em;max-width:30ch;text-wrap:balance;border-left:4px solid var(--accent);padding-left:16px}
+.narrative{display:grid;gap:12px;font-size:1.02rem}
+.proofs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.proof{display:grid;gap:6px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;align-content:start}
+.proof .big{font:700 2rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--accent)}
+.proof p{font-size:.9rem}
+.proof .src{font:500 .72rem/1.4 var(--mono);color:var(--muted)}
+.lens{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.lens article{display:grid;gap:8px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;align-content:start}
+.lens article.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.lens .dir{font:700 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lens .rec .dir{color:var(--accent)}
+.lens dl{margin:0;display:grid;gap:6px;font-size:.88rem}
+.lens dt{font:700 .68rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lens dd{margin:2px 0 0}
+/* bars */
+.bars{display:grid;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px}
+.bar{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 32px;gap:12px;align-items:center;font-size:.85rem}
+.bar .lbl{font:500 .78rem/1.3 var(--mono);overflow-wrap:anywhere}
+.bar .track{height:14px;background:var(--bg);border-radius:3px;overflow:hidden}
+.bar .fill{height:100%;background:var(--bad);border-radius:3px}
+.bar.judge .fill{background:var(--muted)}
+.bar .n{font:700 .85rem/1 var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+@media (max-width:560px){.bar{grid-template-columns:minmax(0,120px) minmax(0,1fr) 28px;gap:8px}}
+/* plan */
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.phase{display:grid;gap:8px;padding:16px;border-top:4px solid var(--accent);background:var(--surface);border-radius:0 0 8px 8px;align-content:start}
+.phase .when{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.phase ul{margin:0;padding-left:18px;font-size:.88rem;display:grid;gap:4px}
+.phase .out{font:500 .74rem/1.4 var(--mono);color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.tag.agent{background:var(--accent);color:var(--accent-ink)}
+.tag.human{background:var(--good-soft);color:var(--good)}
+.tag.shared{background:var(--warn-soft);color:var(--warn)}
+.reframe{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.reframe > div{padding:16px;border-radius:8px;display:grid;gap:8px;align-content:start;background:var(--surface);border:1px solid var(--line)}
+.reframe ul{margin:0;padding-left:18px;font-size:.9rem;display:grid;gap:4px}
+.ask{font:700 1.15rem/1.35 var(--display);padding:16px 18px;background:var(--accent-soft);border-radius:8px;max-width:none}
+/* one-flow overview */
+.oneflow{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1.25fr) 36px minmax(0,1fr);align-items:stretch}
+.of-col{display:grid;gap:10px;align-content:start;padding:16px;border-radius:10px;min-width:0}
+.of-col > h3{font:700 .78rem/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.of-col.pain{background:var(--bad-soft)} .of-col.pain > h3{color:var(--bad)}
+.of-col.re{background:var(--accent-soft)} .of-col.re > h3{color:var(--accent)}
+.of-col.good{background:var(--good-soft)} .of-col.good > h3{color:var(--good)}
+.of-item{background:var(--surface);border-radius:6px;padding:9px 11px;font-size:.86rem;line-height:1.35;display:grid;gap:2px}
+.of-item b{font-weight:700}
+.of-item .ev{font:500 .74rem/1.3 var(--mono);color:var(--muted)}
+.pain .of-item .ev{color:var(--bad)} .good .of-item .ev{color:var(--good)}
+.of-block{background:var(--surface);border-radius:8px;padding:12px;display:grid;gap:6px}
+.of-block h4{margin:0;font:800 1rem/1.2 var(--display);color:var(--accent)}
+.of-block ul{margin:0;padding-left:16px;font-size:.85rem;line-height:1.4;display:grid;gap:3px}
+.of-arrow{display:flex;align-items:center;justify-content:center;color:var(--muted);font:700 1.6rem/1 var(--mono)}
+.of-arrow::before{content:"→"}
+@media (max-width:820px){.oneflow{grid-template-columns:minmax(0,1fr)}.of-arrow{height:36px}.of-arrow::before{content:"↓"}}
+/* project on a page */
+.strip{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;font:600 .8rem/1 var(--mono)}
+.strip span{padding:7px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.strip i{font-style:normal;color:var(--muted)}
+.usecase{font-size:1.05rem;max-width:72ch}
+.base{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.base div{background:var(--surface);padding:10px 12px;display:grid;gap:4px;align-content:start}
+.base .k{font-size:.76rem;color:var(--muted);line-height:1.3}
+.base .v{font:700 1.05rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--bad)}
+.rk{font:800 1.3rem/1 var(--display);color:var(--accent)}
+.tag.w1{background:var(--good-soft);color:var(--good)}
+.tag.w2{background:var(--accent-soft);color:var(--accent)}
+.tag.w3{background:var(--warn-soft);color:var(--warn)}
+.waves{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.wave{display:grid;gap:8px;padding:16px;border-radius:8px;background:var(--surface);border:1px solid var(--line);align-content:start}
+.wave .when{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.wave ul{margin:0;padding-left:18px;font-size:.88rem;display:grid;gap:4px}
+.wave .res{font-size:.85rem;border-top:1px solid var(--line);padding-top:8px}
+.wave .res b{color:var(--good)}
+a.next{display:block;margin-top:8px;padding:12px 14px;border:1px dashed var(--accent);border-radius:8px;text-decoration:none;font-size:.9rem;color:var(--ink)}
+a.next b{font:700 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-right:8px}
+a.next:hover{background:var(--accent-soft)}
+.nav-ch{color:var(--ink);font-weight:700}
+/* start here */
+.plain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.plain > div{padding:16px;border-radius:8px;background:var(--surface);border:1px solid var(--line);display:grid;gap:8px;align-content:start}
+.plain p{font-size:.92rem}
+.analogy{font-size:.95rem;padding:12px 14px;border-radius:8px;background:var(--accent-soft);max-width:none}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.checks div{padding:12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);display:grid;gap:4px;font-size:.88rem}
+.checks b{font:800 1rem/1.2 var(--display)}
+.journey{display:grid;gap:0;counter-reset:j}
+.jstep{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1.1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.jstep:last-child{border-bottom:none}
+.jstep .no{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 .9rem/1 var(--mono)}
+.jstep.loop .no{background:var(--bad);color:var(--surface)}
+.jstep.ok .no{background:var(--good);color:var(--surface)}
+.jstep h4{margin:0 0 4px;font:700 1rem/1.25 var(--display)}
+.jstep p{font-size:.9rem}
+.jstep .who{font:500 .74rem/1.4 var(--mono);color:var(--muted)}
+.jpain{display:grid;gap:6px;align-content:start}
+.jpain span{font-size:.84rem;line-height:1.35;padding:6px 9px;border-radius:6px;background:var(--bad-soft);color:var(--ink)}
+.jpain span::before{content:"Pain · ";font-weight:700;color:var(--bad)}
+.jpain .none{background:transparent;color:var(--muted);padding-left:0}
+.jpain .none::before{content:""}
+.jstep.loop{background:var(--bad-soft);border-radius:8px;padding-inline:10px;border-bottom:none;margin-block:6px}
+.jstep.loop .jpain span{background:var(--surface)}
+@media (max-width:700px){.jstep{grid-template-columns:36px minmax(0,1fr)}.jpain{grid-column:2}}
+/* problem explanations */
+.cols-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 20px;font-size:.88rem}
+.cols-key b{font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+.explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.ex{display:grid;gap:8px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;align-content:start;min-width:0}
+.ex header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ex header .rk{font-size:1.5rem}
+.ex header h4{margin:0;font:700 1.02rem/1.25 var(--display);flex:1;min-width:0}
+.ex dl{margin:0;display:grid;gap:7px;font-size:.88rem;line-height:1.45}
+.ex dt{font:700 .68rem/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.ex dd{margin:3px 0 0}
+.ex .eg dd{font-style:italic}
+.ex .nx{background:var(--accent-soft);border-radius:6px;padding:8px 10px}
+.ex .nx dt{color:var(--accent)}
+.connect{font-size:.98rem;padding:14px 16px;border-radius:8px;background:var(--accent-soft);max-width:none}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 28px;margin:0}
+.gloss div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding-block:9px;border-top:1px solid var(--line);font-size:.9rem;line-height:1.4}
+.gloss dt{font:700 .82rem/1.4 var(--mono);color:var(--accent)}
+.gloss dd{margin:0}
+.gloss .tbc{color:var(--warn);font:700 .68rem/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-left:4px}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:.82rem;color:var(--muted)}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Design sprint prep · Quote configuration → Deal approval</div>
+  <h1>Nexlara Deal Approval Playbook</h1>
+  <p class="lede">A design-thinking breakdown of the case: who is involved, how the work happens today, where it breaks, what good looks like, and how to turn the target KPIs into a business case. It stops short of the solution on purpose. The sprint is about diagnosing and prioritising well.</p>
+  <div class="kpis" aria-label="Baseline and target KPIs from the brief">
+    <div class="kpi"><span class="k">Quote-to-approval cycle</span><span class="v"><span class="from">9.2d</span><span class="arr">→</span><span class="to">4.0d</span></span></div>
+    <div class="kpi"><span class="k">First-pass approval</span><span class="v"><span class="from">54%</span><span class="arr">→</span><span class="to">80%</span></span></div>
+    <div class="kpi"><span class="k">Median re-submissions</span><span class="v"><span class="from">1.8</span><span class="arr">→</span><span class="to">0.5</span></span></div>
+    <div class="kpi"><span class="k">Auto-approval rate</span><span class="v"><span class="from">12%</span><span class="arr">→</span><span class="to">35%</span></span></div>
+    <div class="kpi"><span class="k">AE admin per deal</span><span class="v"><span class="from">6.4h</span><span class="arr">→</span><span class="to">2.5h</span></span></div>
+    <div class="kpi"><span class="k">ARR lost to delay</span><span class="v"><span class="from">€25M</span><span class="arr">→</span><span class="to">&lt;€5M</span></span></div>
+  </div>
+</header>
+
+<nav class="index" aria-label="Sections">
+  <a href="#start"><b>0</b> Start here</a>
+  <a href="#onepage"><b>1</b> Project</a>
+  <a href="#glance"><b>2</b> Flow</a>
+  <a href="#kpis"><b>3</b> KPIs</a>
+  <a href="#story"><b>4</b> Story</a>
+  <a href="#data"><b>5</b> Data</a>
+  <a href="#current"><b>6</b> Today</a>
+  <a href="#personas"><b>7</b> People</a>
+  <a href="#diagnose"><b>8</b> Causes</a>
+  <a href="#questions"><b>9</b> Questions</a>
+  <a href="#good"><b>10</b> Good</a>
+  <a href="#prioritise"><b>11</b> Prioritise</a>
+  <a href="#mission"><b>12</b> Day 90</a>
+  <a href="#value"><b>13</b> Value</a>
+  <a href="#team"><b>14</b> Pod</a>
+  <a href="#path"><b>15</b> Plan</a>
+  <a href="#check"><b>16</b> Brief check</a>
+  <a href="#glossary"><b>+</b> A–Z</a>
+</nav>
+
+<section id="start">
+  <div class="sec-head">
+    <div class="eyebrow">Step 0 · Start here · in plain words</div>
+    <h2>What is a deal, who approves it, and where it hurts</h2>
+  </div>
+
+  <div class="plain">
+    <div><h3>What Nexlara sells</h3><p>Cloud software for other businesses: <b>HR</b> (payroll, hiring, staff records), <b>ERP</b> (finance, purchasing, projects) and <b>Analytics</b> (reports and dashboards). Customers pay once (perpetual), every year (subscription) or for what they use (consumption).</p></div>
+    <div><h3>What a “deal” is</h3><p>One sale to one customer. For example: <i>a hospital wants HR software for 5,000 staff, for 3 years</i>. The deal sets the products, number of users, price and discount, years, how payment is spread across the years, and the contract terms.</p></div>
+    <div><h3>Who approves it</h3><p><b>Nexlara's own people.</b> The approval is internal: no outside party approves anything. The customer only comes in at the end, when they sign the contract.</p></div>
+  </div>
+
+  <p class="analogy"><b>Think of a car dealership.</b> The salesperson offers you a discount, but the manager has to OK it before you sign. At Nexlara the salesperson is the Account Executive, the managers are the approvers, and the tool where it all happens is D365 CPQ.</p>
+
+  <h3>What the approvers check, and why</h3>
+  <div class="checks">
+    <div><b>Money</b><span>Is the discount too big? No price may go below the floor (LEP) without escalation.</span></div>
+    <div><b>Legal</b><span>Are the contract terms standard, or special ones that need legal sign-off?</span></div>
+    <div><b>Accounting</b><span>Can the revenue be booked correctly under ASC 606? Subscription deals need a selling price (SSP) for each line.</span></div>
+    <div><b>Authority</b><span>Bigger deal, more senior approver: First Approver → Market Unit CFO → Board.</span></div>
+  </div>
+
+  <h3>The journey of one deal, and the pain at each step</h3>
+  <div class="journey">
+    <div class="jstep"><span class="no">1</span><div><h4>Customer is interested</h4><p>A company wants Nexlara's software.</p><span class="who">Seller (AE)</span></div><div class="jpain"><span class="none">No pain here.</span></div></div>
+    <div class="jstep"><span class="no">2</span><div><h4>Seller sends a rough offer</h4><p>A quick price built in an Excel template, sent within a day.</p><span class="who">AE · Excel</span></div><div class="jpain"><span>Built outside the system, so the official quote starts from scratch.</span></div></div>
+    <div class="jstep"><span class="no">3</span><div><h4>Seller types the official quote into the tool</h4><p>Every product line goes into D365 CPQ, with years, payment phasing and terms.</p><span class="who">AE · D365 CPQ</span></div><div class="jpain"><span>Everything is typed twice: typos and wrong prices.</span><span>The tool adds an AI product on its own that the customer never asked for.</span><span>Payment phasing is set by hand and often breaks the rules.</span><span>Subscription lines are missing their selling price (SSP).</span></div></div>
+    <div class="jstep"><span class="no">4</span><div><h4>The tool checks the rules</h4><p>Warning flags (DHI) appear for anything against policy.</p><span class="who">D365 CPQ · FBS helps</span></div><div class="jpain"><span>Flags are jargon with no fix suggested; a support colleague (FBS) has to decode them.</span><span>Many problems only show up after submitting.</span></div></div>
+    <div class="jstep"><span class="no">5</span><div><h4>Seller submits; Nexlara's approvers review it</h4><p>It goes to the First Approver, and up the chain if it's large or risky.</p><span class="who">Approvers · email</span></div><div class="jpain"><span>A black box: no status, approvals by email, approvers out of office.</span><span>A pile-up at quarter end; some deals approved by phone with no record.</span></div></div>
+    <div class="jstep loop"><span class="no">↺</span><div><h4>Rejected → fix → resubmit → back to step 4</h4><p>The deal goes round this loop 1.8 times on average.</p><span class="who">AE + approvers</span></div><div class="jpain"><span>40% of rejections give no reason, so the seller guesses.</span><span>Fixing one small thing restarts every check from zero.</span><span>Each round costs about 9–10 days.</span></div></div>
+    <div class="jstep ok"><span class="no">6</span><div><h4>Approved → contract created → sent to the customer</h4><p>The contract comes out of CPQ.</p><span class="who">AE · CPQ</span></div><div class="jpain"><span>Any change after this means full re-approval again.</span></div></div>
+    <div class="jstep ok"><span class="no">7</span><div><h4>Customer signs</h4><p>Signed electronically through DocuSign.</p><span class="who">Customer</span></div><div class="jpain"><span class="none">No pain here, if it gets this far in time.</span></div></div>
+    <div class="jstep ok"><span class="no">8</span><div><h4>Deal booked → Nexlara gets the revenue</h4><p>The sale counts towards the quarter.</p><span class="who">Finance</span></div><div class="jpain"><span>All the delays mean customers walk away, renewals lapse and quarters are missed: about €25M a year lost.</span></div></div>
+  </div>
+
+  <h3>The core problem in one line</h3>
+  <p class="thesis">84% of rejections are mistakes a system could catch before submitting. Quotes reach the approver with errors in them, and it's worst for the subscription deals Nexlara wants more of.</p>
+
+  <h3>What First Yes changes, step by step</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Step</th><th>Today</th><th>With First Yes</th></tr></thead>
+      <tbody>
+        <tr><td><b>3. Enter the quote</b></td><td>Typed twice</td><td>An agent builds the quote from the offer</td></tr>
+        <tr><td><b>4. Rule check</b></td><td>Jargon, found late</td><td>Shown before submitting, in plain words, with the fix</td></tr>
+        <tr><td><b>5. Approval</b></td><td>Every deal waits for a person</td><td>Simple deals approved automatically; people review only risky ones, with a short summary</td></tr>
+        <tr><td><b>↺ Rejected</b></td><td>No reason, everything restarts</td><td>A reason always given; only what changed is checked again</td></tr>
+        <tr><td><b>Throughout</b></td><td>Email and chasing</td><td>Live status, one thread per deal, a full record</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <a class="next" href="#onepage"><b>Next · Step 1</b>The whole project on a page: value, figures, ranked problems and the plan</a>
+</section>
+
+<section id="onepage">
+  <div class="sec-head">
+    <div class="eyebrow">Step 1 · The project on a page</div>
+    <h2>Project First Yes: what we solve, what it's worth, and in what order</h2>
+  </div>
+  <div class="strip" aria-label="How the page flows"><span>Use case</span><i>→</i><span>Value at stake</span><i>→</i><span>Today's figures</span><i>→</i><span>Ranked problems</span><i>→</i><span>Quick wins</span><i>→</i><span>Full solve</span><i>→</i><span>Outcomes</span><i>→</i><span>Scale</span></div>
+
+  <h3>The use case</h3>
+  <p class="usecase">Nexlara, a €620M ARR software company, takes 9.2 days to approve a quote, and rejects nearly half of them the first time. Sellers re-type pricing from Excel into D365 CPQ, find out about errors only after submitting, and chase approvers by email; every small change restarts every check. Project First Yes reinvents the stretch from quote configuration to deal approval with agents inside D365, so quotes are right before they are submitted, simple deals are approved automatically, and people decide only what needs judgement.</p>
+
+  <h3>The value we're after</h3>
+  <div class="bank">
+    <div class="hard"><h3>Revenue protected</h3><p>Cut ARR lost to approval delay from ~€25M to under €5M a year, and support the +18% growth target (€110M).</p></div>
+    <div class="soft"><h3>Capacity returned</h3><p>AE admin from 6.4h to 2.5h per deal; FBS cost per quote from €380 to €150. Time goes back into selling.</p></div>
+    <div class="risk"><h3>Ready for subscription</h3><p>Every subscription and consumption quote ASC 606-compliant at submission; full audit trail; bypass rate under 1%.</p></div>
+  </div>
+
+  <h3>Where Nexlara is today</h3>
+  <div class="base">
+    <div><span class="k">Quote-to-approval</span><span class="v">9.2 days</span></div>
+    <div><span class="k">First-pass approval</span><span class="v">54%</span></div>
+    <div><span class="k">Re-submissions (median)</span><span class="v">1.8</span></div>
+    <div><span class="k">Auto-approval</span><span class="v">12%</span></div>
+    <div><span class="k">AE admin per deal</span><span class="v">6.4h</span></div>
+    <div><span class="k">FBS cost per quote</span><span class="v">€380</span></div>
+    <div><span class="k">Approval bypass</span><span class="v">3.4%</span></div>
+    <div><span class="k">ARR lost to delay</span><span class="v">~€25M</span></div>
+    <div><span class="k">Quarter-end backlog</span><span class="v">38%</span></div>
+    <div><span class="k">Renewal churn (ACV)</span><span class="v">4.1%</span></div>
+    <div><span class="k">Subscription revenue share</span><span class="v">20%</span></div>
+    <div><span class="k">ASC 606-compliant quotes</span><span class="v">Not tracked</span></div>
+  </div>
+
+  <h3>The problems, ranked: what we solve first</h3>
+  <p class="muted">Ranked by value at stake against how fast we can fix it. Quick wins need no new integration: they run on data CPQ already holds.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>#</th><th>Problem</th><th>Evidence</th><th>Value</th><th>Effort</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td class="rk">1</td><td><b>Errors found only after submit</b></td><td>84% of rejections preventable (41 of 49)</td><td>High</td><td>Low</td><td><span class="tag w1">Quick win</span></td></tr>
+        <tr><td class="rk">2</td><td><b>Flags and rejections nobody can read</b></td><td>40% of rejections give no reason; DHI flags in jargon</td><td>High</td><td>Low</td><td><span class="tag w1">Quick win</span></td></tr>
+        <tr><td class="rk">3</td><td><b>ASC 606 unchecked on subscription deals</b></td><td>17 lines without SSP; subscription quotes rejected 59–63%</td><td>High</td><td>Low–medium</td><td><span class="tag w1">Quick win</span></td></tr>
+        <tr><td class="rk">4</td><td><b>Pricing built twice</b></td><td>Excel re-typed into CPQ; 6.4h admin per deal</td><td>High</td><td>Medium</td><td><span class="tag w2">Day-90 build</span></td></tr>
+        <tr><td class="rk">5</td><td><b>Every deal goes to a person</b></td><td>12% auto-approval; 81% of deals pull in FBS</td><td>High</td><td>Medium (threshold needs GCF sign-off)</td><td><span class="tag w2">Day-90 build</span></td></tr>
+        <tr><td class="rk">6</td><td><b>Black-box status</b></td><td>13 quotes, €14.5M, waiting 12–40 days with no visibility</td><td>Medium</td><td>Medium</td><td><span class="tag w2">Day-90 build</span></td></tr>
+        <tr><td class="rk">7</td><td><b>Any change restarts everything</b></td><td>Median 1.8 re-submissions; full re-approval on small edits</td><td>Medium</td><td>High (workflow change)</td><td><span class="tag w3">Next 90</span></td></tr>
+        <tr><td class="rk">8</td><td><b>Offline approvals and bypasses</b></td><td>3.4% bypass rate; no record of the decision</td><td>Medium (risk)</td><td>Medium</td><td><span class="tag w3">Next 90</span></td></tr>
+        <tr><td class="rk">9</td><td><b>Renewals slipping</b></td><td>7 high-risk renewals, €6.2M ARR, no CRE engaged</td><td>High</td><td>Medium (separate stream)</td><td><span class="tag w3">Next 90</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>The ranked problems in plain words</h3>
+  <div class="cols-key">
+    <div><b>Value</b> · how much fixing it helps Nexlara: money, time or risk</div>
+    <div><b>Effort</b> · how hard it is to fix</div>
+    <div><b>Quick win</b> · fixable now with data CPQ already holds; no new connections</div>
+    <div><b>Day-90 build</b> · the main build of the first 90 days. <b>Next 90</b> · the following 90 days</div>
+  </div>
+  <p class="muted">“Step” below means a step of a deal's journey in Step 0 · Start here. Each “At Nexlara” example is a real deal from the Appendix A sample data (all names are synthetic).</p>
+  <div class="explain">
+    <article class="ex"><header><span class="rk">1</span><h4>Errors found only after submit</h4><span class="tag w1">Quick win</span></header><dl>
+      <div><dt>Where</dt><dd>Steps 3–5: entering the quote, the rule check, submitting</dd></div>
+      <div><dt>In plain words</dt><dd>The seller makes mistakes (a typo, payment split wrongly across years, a missing contract document, a price below the floor), and nobody says so until the approver rejects it about 10 days later.</dd></div>
+      <div class="eg"><dt>Like</dt><dd>Sending a visa form and getting it back two weeks later because one box was empty.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Fribourg Analytics SA</b>, a €195k upsell (Q-2025-00006). The quote already carried 6 warning flags and the ML score said 0.87, “likely to pass”. It waited 10 days and was rejected for a data error.</dd></div>
+      <div><dt>Evidence</dt><dd>41 of 49 rejected quotes (84%) were rejected for mistakes like these</dd></div>
+      <div><dt>Why this rank</dt><dd>The biggest cause of delay, and the rules already exist in the data, so checking them before submit is easy</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">2</span><h4>Flags and rejections nobody can read</h4><span class="tag w1">Quick win</span></header><dl>
+      <div><dt>Where</dt><dd>Step 4 (the rule check) and the rejection loop</dd></div>
+      <div><dt>In plain words</dt><dd>Warnings are technical jargon. When an approver rejects a deal, 4 times in 10 they give no reason, so the seller guesses what to fix. A wrong guess means another rejection.</dd></div>
+      <div class="eg"><dt>Like</dt><dd>Homework handed back marked “wrong” with no comment.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Bochum Industrial GmbH</b>, a €328k renewal (Q-2025-00004, version 2). Rejected after 8 days with no comment from the approver. Only the reason code says the MCCA contract terms were missing.</dd></div>
+      <div><dt>Evidence</dt><dd>33 of 82 rejections have no comment; many others say only “Please address the flagged items”</dd></div>
+      <div><dt>Why this rank</dt><dd>It's why the same deal keeps coming back. Easy fix: explain each flag in plain words and require a reason for every rejection</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">3</span><h4>ASC 606 unchecked on subscription deals</h4><span class="tag w1">Quick win</span></header><dl>
+      <div><dt>Where</dt><dd>Step 3: entering the quote</dd></div>
+      <div><dt>In plain words</dt><dd>An accounting rule says every subscription product line needs a selling price (SSP) so revenue can be booked correctly. The tool doesn't check for it, so deals are rejected for it later.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd>The same Bochum quote has a <b>€331k Analytics ML Platform</b> line (subscription + overage) with no SSP. Fribourg's quote has <b>€124k of HCM Integration Credits</b> (consumption), also with no SSP. Approvers keep writing: “SSP for Consumption line not documented. Required for ASC 606 compliance.”</dd></div>
+      <div><dt>Evidence</dt><dd>17 subscription lines have no SSP; 20 of 66 products have none published. Subscription deals are rejected 59–63% of the time, against 17% for one-off licences</dd></div>
+      <div><dt>Why this rank</dt><dd>Nexlara wants to go from 20% to 80% subscription revenue, so this gets worse every year. Checking that an SSP exists is simple; the deeper accounting rules take more work, hence low–medium effort</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">4</span><h4>Pricing built twice</h4><span class="tag w2">Day-90 build</span></header><dl>
+      <div><dt>Where</dt><dd>Steps 2–3: the Excel offer, then the quote in the tool</dd></div>
+      <div><dt>In plain words</dt><dd>The seller builds a price in Excel for the customer, then re-types every line into CPQ by hand. Double work, and the source of the typos.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Antwerp Logistics NV</b>, a €1.45M upsell (Q-2025-00020). By version 4 it was still being rejected for a price below the floor (LEP). The floor sits in the Pricing App, but the price was set in Excel and typed into CPQ, so nobody saw the clash until an approver did.</dd></div>
+      <div><dt>Evidence</dt><dd>6.4 hours of admin per deal; the target is 2.5</dd></div>
+      <div><dt>Why this rank</dt><dd>An agent that builds the CPQ quote from the offer needs a connection to the tool, which is more work than a check</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">5</span><h4>Every deal goes to a person</h4><span class="tag w2">Day-90 build</span></header><dl>
+      <div><dt>Where</dt><dd>Step 5: approval</dd></div>
+      <div><dt>In plain words</dt><dd>Even a small, standard, low-risk deal waits for a human approver. The support team (FBS) is pulled into 81% of deals, though it's meant only for complex ones.</dd></div>
+      <div class="eg"><dt>Like</dt><dd>A manager signing off every €10 coffee expense.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Schmidt Pharma</b>, a small €69k deal on standard terms (Q-2025-00046). It still went to a person, reached version 3, and took 17 days to approve. <b>Lausanne Digital SA</b>, €66k on standard terms, also waited for a human.</dd></div>
+      <div><dt>Evidence</dt><dd>Only 12% of deals are auto-approved; the target is 35%</dd></div>
+      <div><dt>Why this rank</dt><dd>Auto-approval needs a clear rule for what counts as safe, and Mia (GCF) must agree it first</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">6</span><h4>Black-box status</h4><span class="tag w2">Day-90 build</span></header><dl>
+      <div><dt>Where</dt><dd>Step 5: waiting for approval</dd></div>
+      <div><dt>In plain words</dt><dd>Once a deal is submitted, the seller can't see where it is, who has it or how long it will take, so they chase approvers by email.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Baltimore Shipping</b> (€285k, Q-2025-00047) has been waiting <b>40 days</b>; <b>Maastricht Financial</b> (€2.33M, Q-2025-00052) <b>38 days</b>. Neither seller can see who has the quote or why.</dd></div>
+      <div><dt>Evidence</dt><dd>13 quotes worth €14.5M are waiting right now, for 12 to 40 days</dd></div>
+      <div><dt>Why this rank</dt><dd>Visibility doesn't approve anything faster, but it ends the chasing and shows where deals get stuck</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">7</span><h4>Any change restarts everything</h4><span class="tag w3">Next 90</span></header><dl>
+      <div><dt>Where</dt><dd>The rejection loop, and after step 6</dd></div>
+      <div><dt>In plain words</dt><dd>Change one small thing, and every check and every approver starts again from zero, even for parts that didn't change.</dd></div>
+      <div class="eg"><dt>Like</dt><dd>Fixing one spelling mistake in a contract and having the whole board re-sign it.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Van der Berg Holdings</b>, a restructure in DACH, went through 4 versions: rejected for a data error at version 3, then again at version 4 for an unresolved flag. Each round restarted every check and cost about two weeks.</dd></div>
+      <div><dt>Evidence</dt><dd>Quotes are resubmitted 1.8 times on average; each loop costs about 9–10 days</dd></div>
+      <div><dt>Why this rank</dt><dd>It means changing how the approval workflow itself works, the hardest change. Fixing problems 1 and 2 already removes most of these loops</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">8</span><h4>Offline approvals and bypasses</h4><span class="tag w3">Next 90</span></header><dl>
+      <div><dt>Where</dt><dd>Step 5: approval</dd></div>
+      <div><dt>In plain words</dt><dd>Some deals are approved on a phone call or in a Teams chat, with nothing recorded in the system: an audit and fairness risk.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd>The brief describes CFOs giving verbal approval on a call. In the data, flag <b>DHI-AB-001</b> (“approval bypass referenced without documentation”) appears 5 times: a deal mentions an approval that exists nowhere in the system.</dd></div>
+      <div><dt>Evidence</dt><dd>3.4% bypass rate; the target is under 1%. The restricted file approval_bypass_log.csv can be released if you ask the right questions</dd></div>
+      <div><dt>Why this rank</dt><dd>It's more a risk than a speed problem</dd></div>
+    </dl></article>
+    <article class="ex"><header><span class="rk">9</span><h4>Renewals slipping</h4><span class="tag w3">Next 90</span></header><dl>
+      <div><dt>Where</dt><dd>The renewal journey, before a customer's contract ends</dd></div>
+      <div><dt>In plain words</dt><dd>Some existing customers likely to leave have no renewal executive (CRE) working with them yet.</dd></div>
+      <div class="nx"><dt>At Nexlara</dt><dd><b>Bratislava Group</b>: €1.33M ARR, churn risk 0.94 out of 1, using only a third of the product (adoption 0.33), facing a 10.4% price rise, contract ending in 265 days, and no renewal executive assigned yet.</dd></div>
+      <div><dt>Evidence</dt><dd>7 high-risk renewals worth €6.2M a year have no CRE engaged; 9 customers combine low product use with a price rise above 7%, a churn warning sign</dd></div>
+      <div><dt>Why this rank</dt><dd>High value, but a separate track from approvals. We reuse the same engine for it after the first 90 days</dd></div>
+    </dl></article>
+  </div>
+  <p class="connect"><b>How they connect.</b> Problems 1, 2 and 3 cause the rejections, so fixing them first stops most of the restarts (7) and the wasted days. Then 4 and 5 save seller and approver time, and 6 makes the wait visible. 8 and 9 add trust and protect revenue later.</p>
+
+  <h3>The approach: quick wins first, then the full solve</h3>
+  <div class="waves">
+    <div class="wave"><span class="when" style="color:var(--good)">Wave 1 · Quick wins · weeks 0–4</span><h3>Catch it and explain it</h3><ul><li>Pre-check on existing CPQ data: LEP, phasing, MCCA, SSP, auto-attach justification</li><li>Every DHI flag explained in plain language, with the fix</li><li>A reason required on every rejection</li><li>Read-only on CPQ: no integration risk</li></ul><p class="res">Moves <b>first-pass rate</b> and <b>re-submissions</b>. Replay: 33% → 82%.</p></div>
+    <div class="wave"><span class="when" style="color:var(--accent)">Wave 2 · Day-90 build · weeks 4–12</span><h3>Build once, route by risk</h3><ul><li>Quote prep agent: offer to CPQ quote, no re-typing</li><li>Compliance agent for ASC 606</li><li>Routing agent: auto-approve below the agreed threshold, decision pack above it</li><li>Conversational layer and audit log</li></ul><p class="res">Moves <b>AE admin</b>, <b>FBS cost</b>, <b>auto-approval</b> and <b>cycle time</b>.</p></div>
+    <div class="wave"><span class="when" style="color:var(--warn)">Wave 3 · Next 90 days</span><h3>Remove the restarts, then scale</h3><ul><li>Re-approve only what changed</li><li>Pre-approved configuration catalogue</li><li>Offline approvals captured as records</li><li>Renewal rescue on the same engine</li><li>DACH → North America → the other regions</li></ul><p class="res">Moves <b>ARR lost</b>, <b>bypass rate</b>, <b>quarter-end backlog</b> and <b>renewal churn</b>.</p></div>
+  </div>
+
+  <h3>The outcome</h3>
+  <p class="usecase">Quotes are right the first time, simple deals approve themselves, and approvers spend their time on real decisions. The cycle falls from 9.2 to 4 days, sellers get about 3.9 hours back per deal, and up to ~€20M a year of recurring revenue stops slipping away, on a process built for the subscription business Nexlara is becoming.</p>
+  <a class="next" href="#glance"><b>Next · Step 2</b>See the whole journey from pain to good state in one picture</a>
+</section>
+
+<section id="glance">
+  <div class="sec-head">
+    <div class="eyebrow">Step 2 · The whole flow at a glance</div>
+    <h2>From today's pain to the good state, in one flow</h2>
+    <p class="muted">Left: what hurts today, with the evidence. Middle: what we reinvent, across process, people and technology. Right: the good state and the KPI that proves it.</p>
+  </div>
+  <div class="oneflow">
+    <div class="of-col pain">
+      <h3>Today · pain points</h3>
+      <div class="of-item"><b>Pricing built twice</b><span>Excel offer, then re-typed into CPQ line by line</span><span class="ev">6.4h admin per deal</span></div>
+      <div class="of-item"><b>Errors found only after submit</b><span>LEP, phasing, missing MCCA, data errors</span><span class="ev">84% of rejections preventable</span></div>
+      <div class="of-item"><b>Flags nobody can read</b><span>DHI jargon with no fix; FBS translates</span><span class="ev">FBS on 81% of deals · €380 per quote</span></div>
+      <div class="of-item"><b>Surprise AI units</b><span>Auto-attached lines the customer never saw</span><span class="ev">45 lines · removal via ServiceNow</span></div>
+      <div class="of-item"><b>ASC 606 unchecked</b><span>Built for perpetual; recurring deals fail most</span><span class="ev">17 lines without SSP · 59–63% rejected</span></div>
+      <div class="of-item"><b>Black-box approval</b><span>No status, no reason, email chasing</span><span class="ev">40% of rejections give no reason · €14.5M waiting 12–40 days</span></div>
+      <div class="of-item"><b>Any change restarts everything</b><span>Full re-approval, quarter-end pile-up, offline bypass</span><span class="ev">1.8 re-submissions · 9.2 days · 3.4% bypass</span></div>
+    </div>
+    <div class="of-arrow" aria-hidden="true"></div>
+    <div class="of-col re">
+      <h3>Reinvent</h3>
+      <div class="of-block">
+        <h4>Process</h4>
+        <ul>
+          <li>Checks move to before submit: pass / fix / needs approval</li>
+          <li>ASC 606 and SSP checked at quote time</li>
+          <li>Routing by risk: auto-approve below threshold, DoA tiers above</li>
+          <li>Re-approve only what changed</li>
+          <li>Every decision, waiver and fix logged with a reason</li>
+        </ul>
+      </div>
+      <div class="of-block">
+        <h4>People</h4>
+        <ul>
+          <li>AE builds once, owns the quote, accepts or rejects suggested fixes</li>
+          <li>FBS moves from error-chasing to exceptions and coaching</li>
+          <li>Approvers judge only real exceptions, from a decision pack</li>
+          <li>GCF owns the rules and guardrails the agents follow</li>
+          <li>AI champions in each market unit</li>
+        </ul>
+      </div>
+      <div class="of-block">
+        <h4>Technology</h4>
+        <ul>
+          <li>Agents inside D365 CPQ: quote prep, deal health, compliance, routing</li>
+          <li>One deal record across CPQ and CRM; no re-typing</li>
+          <li>Pricing App, DMT and AskQ2C folded into CPQ; fewer ServiceNow tickets</li>
+          <li>An explained pre-check replaces the opaque ML score</li>
+          <li>Audit log built in</li>
+        </ul>
+      </div>
+    </div>
+    <div class="of-arrow" aria-hidden="true"></div>
+    <div class="of-col good">
+      <h3>Good state · day 90+</h3>
+      <div class="of-item"><b>Right first time</b><span>Quotes arrive clean</span><span class="ev">First pass 54% → 80% (replay: 82%)</span></div>
+      <div class="of-item"><b>Fewer loops</b><span>Fix before submit, not after rejection</span><span class="ev">Re-submissions 1.8 → 0.5</span></div>
+      <div class="of-item"><b>Approved in days</b><span>Standard deals go straight through</span><span class="ev">Cycle 9.2 → 4.0 days · auto-approval 12% → 35%</span></div>
+      <div class="of-item"><b>Sellers sell</b><span>Admin and support effort cut</span><span class="ev">AE 6.4h → 2.5h · FBS €380 → €150</span></div>
+      <div class="of-item"><b>Ready for subscription</b><span>Every recurring deal compliant at submit</span><span class="ev">ASC 606-compliant quotes → 100%</span></div>
+      <div class="of-item"><b>Trusted and auditable</b><span>Every decision has a reason and an owner</span><span class="ev">Bypass 3.4% → &lt;1%</span></div>
+      <div class="of-item"><b>Revenue protected</b><span>Fewer deals slip or churn</span><span class="ev">ARR lost €25M → &lt;€5M</span></div>
+    </div>
+  </div>
+  <a class="next" href="#kpis"><b>Next · Step 3</b>What each KPI measures, and how they link</a>
+</section>
+
+<section id="kpis">
+  <div class="sec-head">
+    <div class="eyebrow">Step 3 · The KPIs we move</div>
+    <h2>What each number means, and how we bring it down (or up)</h2>
+    <p class="muted">They aren't six separate problems. Five are levers and one is the result: get the quote right first time, and the loops, the days and the lost revenue all fall with it. That's why the project is called First Yes.</p>
+  </div>
+  <p class="ask" style="font-size:1rem">First pass ↑ → re-submissions ↓ → cycle time ↓ → ARR lost ↓ · with auto-approval ↑ and AE admin ↓ speeding it up</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>KPI</th><th>What it measures</th><th>Why it's bad today</th><th>Our thinking: how we move it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Quote-to-approval cycle</b><br><span class="num">9.2d → 4.0d</span></td><td>Days from first submission to final approval</td><td>Each rejection loop costs about 9.6 days. Every quote queues at the First Approver; 13 actions were logged while the approver was out of office; quarter-end pile-ups.</td><td>Remove the loops with the pre-check, auto-approve standard deals, re-approve only what changed, route around out-of-office approvers. <span class="muted">Replay: 401 approval days were spent on preventable rejections.</span></td></tr>
+        <tr><td><b>First-pass approval</b><br><span class="num">54% → 80%</span></td><td>Share of quotes approved the first time they're submitted</td><td>84% of rejections are for things a system could catch: data errors, missing MCCA, unresolved flags, phasing, LEP</td><td>Catch them before submit: pass / fix / needs approval, with every flag explained and the ASC 606 check included. <span class="muted">Replay: 33% → 82%.</span></td></tr>
+        <tr><td><b>Median re-submissions</b><br><span class="num">1.8 → 0.5</span></td><td>How many times a quote is sent back and submitted again before approval</td><td>40% of rejections give no reason, so the AE guesses; any small change restarts all checks</td><td>Fewer first-time failures, a reason with every rejection, and re-approval only for what changed. <span class="muted">A median of 0.5 isn't possible for whole counts; propose “% of quotes with zero re-submissions” instead.</span></td></tr>
+        <tr><td><b>Auto-approval rate</b><br><span class="num">12% → 35%</span></td><td>Share of quotes approved with no human review</td><td>Almost every deal goes to a person, whatever its risk</td><td>Agree a risk and ACV threshold with GCF. Clean, standard deals below it are approved automatically and logged; deals above it still follow DoA. <span class="muted">24 of 66 SKUs are already eligible for a pre-approved catalogue.</span></td></tr>
+        <tr><td><b>AE admin per deal</b><br><span class="num">6.4h → 2.5h</span></td><td>Hours a seller spends on quote paperwork for one deal</td><td>Pricing built twice, decoding flags, raising tickets, chasing approvers, rework after rejection</td><td>The quote prep agent builds the BOM from the offer, flags come with the fix, status is live, and there are fewer loops. <span class="muted">About 3.9 hours back per deal, for selling.</span></td></tr>
+        <tr><td><b>ARR lost to delay</b><br><span class="num">€25M → &lt;€5M</span></td><td>Estimated recurring revenue lost each year because deals stall: customers walk, renewals lapse, quarters are missed</td><td>It's the sum of everything above, plus renewals with no CRE engaged</td><td>It falls as the five levers move, with renewal rescue next on the same engine. <span class="muted">It's an estimate, and probably the same money as the €25M renewal churn figure: count it once.</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <a class="next" href="#story"><b>Next · Step 4</b>The story that explains why those numbers are bad</a>
+</section>
+
+<section id="story">
+  <div class="sec-head">
+    <div class="eyebrow">Step 4 · The story we tell</div>
+    <h2>The deal isn't lost at approval. It's lost before anyone presses submit.</h2>
+  </div>
+  <div class="narrative">
+    <p>Lars, a senior enterprise AE, sends his customer an Excel offer within 24 hours. Then he spends hours re-typing it into D365 CPQ, line by line. CPQ quietly adds an AI capacity unit the customer never saw. One Consumption line has no Stand-Alone Selling Price on file. The ML score on the submit screen says the deal looks fine, so he submits.</p>
+    <p>About ten days later the quote comes back rejected, often with no comment, or with “Please address the flagged items.” He fixes one line, and every check restarts from zero. Right now 13 quotes worth €14.5M are sitting in approval, waiting between 12 and 40 days.</p>
+  </div>
+  <p class="thesis">Nexlara's approval process breaks at preparation, and it breaks hardest on the subscription and consumption deals the company needs to grow.</p>
+  <div class="proofs">
+    <div class="proof"><span class="big">84%</span><p>of rejections are for things a system could catch before submission: data errors, missing MCCA, unresolved DHI flags, phasing, missing justification, price below LEP.</p><span class="src">41 of 49 rejected quotes · quote_header.csv</span></div>
+    <div class="proof"><span class="big">59–63%</span><p>of subscription and subscription+overage quotes are rejected, against 17% for perpetual. The process was built for the model Nexlara is leaving.</p><span class="src">rejected ÷ all quotes by license model</span></div>
+    <div class="proof"><span class="big">0.53 = 0.53</span><p>The ML approval score averages 0.53 on approved and rejected quotes alike. Quotes scored 0.8 or more were approved 33% of the time, the same as those under 0.5. It doesn't help the AE today.</p><span class="src">decided quotes · ml_approval_score</span></div>
+    <div class="proof"><span class="big">40%</span><p>of rejection events carry no comment at all. The AE has to guess what to fix, which is why the same deal loops.</p><span class="src">33 of 82 rejections · approval_events.csv</span></div>
+  </div>
+
+  <h3>Different ways to tell it: four storylines and the outcome each one sells</h3>
+  <p class="muted">Each storyline is a lens on the same problem. The candidate directions from the brief (A–G) are shown so you can defend the choice.</p>
+  <div class="lens">
+    <article class="rec">
+      <span class="dir">Recommended · Directions A + D</span>
+      <h3>Get to yes the first time</h3>
+      <dl>
+        <div><dt>Outcome</dt><dd>Quotes arrive at approvers clean. AEs know before submitting what will fail and how to fix it, including ASC 606 checks.</dd></div>
+        <div><dt>KPIs</dt><dd>First-pass rate, re-submissions, AE hours, FBS cost per quote, ASC 606-compliant quotes at submission</dd></div>
+        <div><dt>Growth lever</dt><dd>All motions, and the shift to subscription in particular</dd></div>
+        <div><dt>Why it wins</dt><dd>84% of rejections are preventable, and it's buildable and demo-able in one day on this data</dd></div>
+      </dl>
+    </article>
+    <article>
+      <span class="dir">Phase 2 · Directions F + B</span>
+      <h3>The standard deal nobody touches</h3>
+      <dl>
+        <div><dt>Outcome</dt><dd>Corporate deals built from pre-approved bundles and discount bands are auto-approved below an ACV threshold, with a full audit trail.</dd></div>
+        <div><dt>KPIs</dt><dd>Auto-approval rate, cycle time, quarter-end backlog</dd></div>
+        <div><dt>Growth lever</dt><dd>Upsell and cross-sell volume (38% of deals)</dd></div>
+        <div><dt>Watch out</dt><dd>Seller pushback on flexibility; catalogue upkeep. Only 24 of 66 SKUs are eligible today.</dd></div>
+      </dl>
+    </article>
+    <article>
+      <span class="dir">Growth story · Direction C</span>
+      <h3>Renewal rescue</h3>
+      <dl>
+        <div><dt>Outcome</dt><dd>At-risk renewals are spotted early and the CRE starts on time with the right pricing.</dd></div>
+        <div><dt>KPIs</dt><dd>Renewal churn 4.1% → &lt;1.5%</dd></div>
+        <div><dt>Growth lever</dt><dd>Churn reduction (40% of volume, ~€25M)</dd></div>
+        <div><dt>Evidence</dt><dd>7 high-risk renewals (score above 0.7) have no CRE engaged, €6.2M ARR. 9 accounts combine low adoption with a price rise above 7%.</dd></div>
+      </dl>
+    </article>
+    <article>
+      <span class="dir">Trust story · Direction B</span>
+      <h3>Open the black box</h3>
+      <dl>
+        <div><dt>Outcome</dt><dd>Live status, an in-system AE–approver thread, and offline approvals captured as records.</dd></div>
+        <div><dt>KPIs</dt><dd>Bypass rate 3.4% → &lt;1%, cycle time, audit findings</dd></div>
+        <div><dt>Growth lever</dt><dd>Indirect: fairness and speed across all deals</dd></div>
+        <div><dt>Watch out</dt><dd>Harder to show money; strong with Mia and the CFO, weaker with the CRO</dd></div>
+      </dl>
+    </article>
+  </div>
+  <p class="muted">Direction G (tool consolidation) isn't a storyline of its own. It's how the recommended one gets built: the pre-check replaces copying from the Pricing App, DMT phasing and AskQ2C answers into CPQ. Direction E (growth optimisation) is better as the closing “growth story” slide than as the prototype.</p>
+  <a class="next" href="#data"><b>Next · Step 5</b>The evidence behind the story</a>
+</section>
+
+<section id="data">
+  <div class="sec-head">
+    <div class="eyebrow">Step 5 · What the data says</div>
+    <h2>Derived metrics and the evidence behind the story</h2>
+    <p class="muted">From the Appendix A sample: 120 opportunities, 85 quotes, 355 BOM lines, 174 flags, 300 approval events. It's a small synthetic sample, so treat these as direction, and show your method in the diagnosis.</p>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Metric</th><th>From the data</th><th>Benchmark (median / top quartile)</th><th>How we got it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Quote revisions per opportunity</b></td><td class="num">1.77 avg · max 4</td><td class="num">1.4 / 0.8</td><td>Distinct quote_version per opp_id. 33 of 48 opps have one version; 8 reach version 4.</td></tr>
+        <tr><td><b>Approvals per quote revision</b></td><td class="num">1.47 avg · median 1 · max 4</td><td class="num">1.3 / 1.0</td><td>Mean of approvals_count_this_version. Suggested target: 1.0, and 0 for pre-approved configurations.</td></tr>
+        <tr><td><b>First-pass approval (version 1)</b></td><td class="num">33%</td><td class="num">68% / 87%</td><td>Approved ÷ decided version-1 quotes. Lower than the 54% leadership reports.</td></tr>
+        <tr><td><b>Opportunity win rate</b></td><td class="num">82% (39 closed)</td><td class="num">24% / 38%</td><td>Won ÷ (won + lost). By motion: Restructure 50%, others 82–100%. By segment: Corporate 85%, Enterprise 81%. By geography: Nordics 67%, North America 73%, DACH 89%. Only 39 deals are closed, so treat as unreliable.</td></tr>
+        <tr><td><b>Average deal value (ACV per quote)</b></td><td class="num">Net New €270k · Renewal €406k · Upsell €269k · Cross-sell €387k · Restructure €408k</td><td class="num">NN €185k / €340k · Ren €142k / €265k</td><td>Sum of total_acv_eur per quote from the BOM, joined to the opportunity. By product line: Analytics €377k, ERP €355k, HCM €298k.</td></tr>
+        <tr><td><b>Stuck in approval</b></td><td class="num">40 opps · €46.2M</td><td>–</td><td>Opportunities at stage “Approval”: a third of the pipeline.</td></tr>
+        <tr><td><b>ASC 606 gap</b></td><td class="num">17 of 82 lines</td><td class="num">71% / 95% compliant</td><td>Consumption and overage lines without SSP; 20 of 66 SKUs have no published SSP. These models are already 60% of quoted ACV.</td></tr>
+        <tr><td><b>FBS involvement</b></td><td class="num">81% of opps</td><td>–</td><td>fbs_assigned = True on 97 of 120. FBS is meant to be threshold-based.</td></tr>
+        <tr><td><b>Who approves</b></td><td class="num">First Approver only</td><td>–</td><td>All 183 approver events are First Approver; 4 Board escalations; 13 events logged while the approver was out of office.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Why quotes get rejected</h3>
+  <div class="bars" role="img" aria-label="Rejection reasons: data error 11, missing MCCA 8, DHI flag unresolved 8, phasing noncompliant 7, nonstandard T&amp;C 6, missing justification 5, price below LEP 2, approver escalation 2">
+    <div class="bar"><span class="lbl">DATA_ERROR</span><span class="track"><span class="fill" style="width:100%;display:block"></span></span><span class="n">11</span></div>
+    <div class="bar"><span class="lbl">MISSING_MCCA</span><span class="track"><span class="fill" style="width:72.7%;display:block"></span></span><span class="n">8</span></div>
+    <div class="bar"><span class="lbl">DHI_FLAG_UNRESOLVED</span><span class="track"><span class="fill" style="width:72.7%;display:block"></span></span><span class="n">8</span></div>
+    <div class="bar"><span class="lbl">PHASING_NONCOMPLIANT</span><span class="track"><span class="fill" style="width:63.6%;display:block"></span></span><span class="n">7</span></div>
+    <div class="bar judge"><span class="lbl">NONSTANDARD_TC</span><span class="track"><span class="fill" style="width:54.5%;display:block"></span></span><span class="n">6</span></div>
+    <div class="bar"><span class="lbl">MISSING_JUSTIFICATION</span><span class="track"><span class="fill" style="width:45.5%;display:block"></span></span><span class="n">5</span></div>
+    <div class="bar"><span class="lbl">PRICE_BELOW_LEP</span><span class="track"><span class="fill" style="width:18.2%;display:block"></span></span><span class="n">2</span></div>
+    <div class="bar judge"><span class="lbl">APPROVER_ESCALATION</span><span class="track"><span class="fill" style="width:18.2%;display:block"></span></span><span class="n">2</span></div>
+    <div class="legend"><span><i style="background:var(--bad)"></i>Preventable before submit (41)</span><span><i style="background:var(--muted)"></i>Needs human judgement (8)</span></div>
+  </div>
+  <p class="muted">Most frequent DHI flags: C-003 auto-attached AI unit (38), C-005 below LEP (27), C-002 Year-1 phasing (22), C-007 SSP missing for ASC 606 (21), C-001 contract duration (20). 8 of 49 rejected quotes had no flags at all, so the reason lived only in approver comments.</p>
+
+  <h3>Interrogate the targets (the brief asks you to)</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Target</th><th>The issue</th><th>What to propose</th></tr></thead>
+      <tbody>
+        <tr><td>54% first pass and median 1.8 re-submissions</td><td>These can't both be true. If over half pass first time, the median deal has zero re-submissions.</td><td>Ask which population each one measures; the sample says 33% first pass</td></tr>
+        <tr><td>Median re-submissions 0.5</td><td>A median of whole counts can't be 0.5</td><td>Use “% of quotes with zero re-submissions” or a mean</td></tr>
+        <tr><td>€25M ARR lost to delay and €25M renewal churn recovery</td><td>Probably the same money described twice</td><td>Count it once in the business case</td></tr>
+        <tr><td>Renewal churn &lt;1.5%</td><td>The benchmark file says 1.0%</td><td>Pick one and say why</td></tr>
+        <tr><td>Missing targets</td><td>ASC 606-compliant quotes at submission (not tracked); approvals per revision; time to quote (3.8 days)</td><td>Add them. ASC 606 compliance is the one the Board will care about.</td></tr>
+        <tr><td>Auto-approval 35%, first pass 80%</td><td>Both sit between the industry median and top quartile (41%, 87%)</td><td>Fine as a year-1 goal; top quartile as the ambition</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <a class="next" href="#current"><b>Next · Step 6</b>Where in today's process those failures happen</a>
+</section>
+
+<section id="current">
+  <div class="sec-head">
+    <div class="eyebrow">Step 6 · How it works today</div>
+    <h2>The current system, end to end</h2>
+    <p class="muted">Five stages run in sequence across two systems of record (D365 CRM, D365 CPQ) and three shadow channels (Excel, email, people's heads). Any change after submission restarts approval from the first approver.</p>
+  </div>
+  <div class="flow-box">
+    <div class="flow">
+      <div class="step"><span class="t">Price</span><span class="d">AE builds pricing and discounts in a spreadsheet.</span><span class="sys">Excel</span><span class="pain">Off-system logic</span></div>
+      <div class="step"><span class="t">Configure</span><span class="d">Re-keys SKUs into the quote, sets phasing and T&amp;Cs by hand.</span><span class="sys">D365 CPQ</span><span class="pain">Re-entry, LEP errors</span></div>
+      <div class="step"><span class="t">Check</span><span class="d">Decodes DHI flags and fixes errors, often with Field Business Support.</span><span class="sys">CPQ + FBS</span><span class="pain">Opaque flags</span></div>
+      <div class="step"><span class="t">Approve</span><span class="d">Routed by Delegation of Authority: First → Super → GCF → MU CFO → Board.</span><span class="sys">CPQ + email</span><span class="pain">Chasing, quarter-end queue</span></div>
+      <div class="step"><span class="t">Contract</span><span class="d">Approved deal moves to contract readiness and audit trail.</span><span class="sys">D365 CRM</span><span class="pain">Rationale lost</span></div>
+    </div>
+    <div class="loop"><span>Any change → full re-approval · 1.8 loops median</span></div>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Where the information lives today</th><th>What sits there</th><th>Why it hurts</th></tr></thead>
+      <tbody>
+        <tr><td><b>D365 CRM</b></td><td>Opportunity, account, customer context</td><td>System of record, but not where pricing decisions are made</td></tr>
+        <tr><td><b>D365 CPQ</b></td><td>Quote lines, phasing, T&amp;Cs, DHI flags, approval status</td><td>Gets data second-hand from Excel; flags say <i>that</i> something is wrong, not <i>why</i></td></tr>
+        <tr><td><b>Excel</b></td><td>Real pricing logic, discounts, scenarios</td><td>Invisible to approvers and audit; the source of re-keying errors</td></tr>
+        <tr><td><b>Email / chat</b></td><td>Approval requests, questions, conditions, rationale</td><td>Decisions can't be traced; no one sees queue status</td></tr>
+        <tr><td><b>Specialists' heads</b></td><td>How to read DHI flags, which approver accepts what</td><td>Doesn't scale, single points of failure, unequal treatment of deals</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Around CPQ sit four side tools that each grew up to patch one pain: the Pricing App (SKU rates and LEP), the Deal Modelling Tool (offline phasing), ServiceNow (error tickets and removal of auto-attached units) and AskQ2C (a policy chatbot that struggles with edge cases). Each one means another switch of screen and another copy into CPQ.</p>
+  <a class="next" href="#personas"><b>Next · Step 7</b>Who feels the pain at each step</a>
+</section>
+
+<section id="personas">
+  <div class="sec-head">
+    <div class="eyebrow">Step 7 · The people involved</div>
+    <h2>Personas and the job each one is trying to get done</h2>
+    <p class="muted">Pick two as primary for the sprint. The AE and the approver are the two sides of the same broken handshake, so most of the value sits between them.</p>
+  </div>
+  <div class="personas">
+    <article class="persona">
+      <span class="role">Primary · maker</span>
+      <h3>Account Executive / Contract Renewal Executive</h3>
+      <dl>
+        <div><dt class="j">Job to be done</dt><dd>Get a winning, compliant quote approved fast enough to close in the customer's window.</dd></div>
+        <div><dt class="p">Today</dt><dd>6.4h of admin per deal. Builds twice (Excel, then CPQ). Learns about a problem only after submitting. Chases approvers by email. Under quarter-end pressure, works around the process offline.</dd></div>
+        <div><dt class="g">Good looks like</dt><dd>Knows before submitting whether the deal will pass, and why. One build. Can see where the deal is and who has it.</dd></div>
+      </dl>
+      <p class="hmw">How might we let an AE know a deal will pass before they press submit?</p>
+    </article>
+    <article class="persona">
+      <span class="role">Primary · checker</span>
+      <h3>First and Super Approvers</h3>
+      <dl>
+        <div><dt class="j">Job to be done</dt><dd>Make a defensible decision quickly, and spend scrutiny only where the risk is.</dd></div>
+        <div><dt class="p">Today</dt><dd>Gets every deal regardless of risk (only 12% auto-approve). Has to rebuild context from email threads and attachments. Re-reviews the whole deal after a small change.</dd></div>
+        <div><dt class="g">Good looks like</dt><dd>A one-screen decision pack: what's different from the norm, the rationale, the risk. Reviews only the changes on resubmission.</dd></div>
+      </dl>
+      <p class="hmw">How might we show an approver only what needs their judgement?</p>
+    </article>
+    <article class="persona">
+      <span class="role">Enabler</span>
+      <h3>Field Business Support</h3>
+      <dl>
+        <div><dt class="j">Job to be done</dt><dd>Keep deals clean and compliant, and help AEs through the system.</dd></div>
+        <div><dt class="p">Today</dt><dd>Acts as the human translator for DHI flags and pricing errors. Spends time on avoidable rework. Holds knowledge nobody wrote down.</dd></div>
+        <div><dt class="g">Good looks like</dt><dd>Common errors are prevented or explained by the system; FBS handles real exceptions.</dd></div>
+      </dl>
+      <p class="hmw">How might we turn FBS know-how into rules everyone can see?</p>
+    </article>
+    <article class="persona">
+      <span class="role">Governance</span>
+      <h3>GCF Manager · Market Unit CFO · Board</h3>
+      <dl>
+        <div><dt class="j">Job to be done</dt><dd>Protect margin and enforce DoA without becoming the bottleneck.</dd></div>
+        <div><dt class="p">Today</dt><dd>Sees deals late, with thin context. Offline bypasses create audit and fairness risk. Quarter-end volume swamps them.</dd></div>
+        <div><dt class="g">Good looks like</dt><dd>Clear policy encoded once, exceptions surfaced with evidence, a full audit trail by default.</dd></div>
+      </dl>
+      <p class="hmw">How might we make the compliant route the fastest route?</p>
+    </article>
+    <article class="persona">
+      <span class="role">Sponsor</span>
+      <h3>Chief Revenue Officer · CFO</h3>
+      <dl>
+        <div><dt class="j">Job to be done</dt><dd>Hit +18% growth and move to subscription and consumption pricing at scale.</dd></div>
+        <div><dt class="p">Today</dt><dd>~€25M ARR lost to delay each year. No reliable view of where deals stall or why.</dd></div>
+        <div><dt class="g">Good looks like</dt><dd>Approval cycle as a managed metric, with stall reasons visible by stage, approver and deal type.</dd></div>
+      </dl>
+      <p class="hmw">How might we make approval speed a lever leadership can actually pull?</p>
+    </article>
+  </div>
+  <a class="next" href="#diagnose"><b>Next · Step 8</b>The four root causes behind their pain</a>
+</section>
+
+<section id="diagnose">
+  <div class="sec-head">
+    <div class="eyebrow">Step 8 · Root causes</div>
+    <h2>Pain points grouped into four root causes</h2>
+    <p class="muted">The brief lists symptoms. Judges reward teams that name the cause behind them and link each cause to the KPI it moves.</p>
+  </div>
+  <div class="causes">
+    <div class="cause">
+      <span class="tag data">Data</span>
+      <h3>No single deal record</h3>
+      <ul><li>Pricing in Excel, re-keyed into CPQ</li><li>Rationale scattered across email</li><li>LEP and pricing errors from re-entry</li></ul>
+      <span class="moves">Moves: AE admin hours, first-pass rate</span>
+    </div>
+    <div class="cause">
+      <span class="tag rules">Rules</span>
+      <h3>Policy is hidden until it fails</h3>
+      <ul><li>DHI flags don't explain themselves</li><li>DoA and T&amp;C rules checked after submission</li><li>Approver preferences live in people's heads</li></ul>
+      <span class="moves">Moves: first-pass rate, re-submissions</span>
+    </div>
+    <div class="cause">
+      <span class="tag flow">Flow</span>
+      <h3>One-size-fits-all routing</h3>
+      <ul><li>Low-risk deals get the same scrutiny as high-risk</li><li>Any change triggers full re-approval</li><li>Sequential queues pile up at quarter end</li></ul>
+      <span class="moves">Moves: cycle time, auto-approval rate, ARR lost</span>
+    </div>
+    <div class="cause">
+      <span class="tag people">Behaviour</span>
+      <h3>The workaround is easier than the process</h3>
+      <ul><li>Offline bypasses under deadline pressure</li><li>Chasing replaces status visibility</li><li>Unequal outcomes for similar deals</li></ul>
+      <span class="moves">Moves: audit risk, fairness, trust in the process</span>
+    </div>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Pattern</th><th>In the Nexlara case</th><th>Where you may recognise it from internal deal registration</th></tr></thead>
+      <tbody>
+        <tr><td>Double entry</td><td>Excel pricing re-keyed into CPQ</td><td>Pricing or financial workbook built outside the tool, then numbers copied in to register the deal</td></tr>
+        <tr><td>Late validation</td><td>DHI flags and errors after submission</td><td>Missing fields or failed checks found only when a submission bounces back</td></tr>
+        <tr><td>Threshold-based chains</td><td>DoA tiers up to Board</td><td>Approval levels set by deal size, margin or risk, with each tier waiting on the one before</td></tr>
+        <tr><td>Approval by inbox</td><td>Email chasing and conditions</td><td>Approvals and comments living in email, separate from the record</td></tr>
+        <tr><td>Quarter-end crunch</td><td>Congestion and bypasses</td><td>Volume peaks at period close, with pressure to push deals through</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Treat the right-hand column as prompts to validate with your pod, not as facts.</p>
+  <a class="next" href="#questions"><b>Next · Step 9</b>The questions people ask, and how they should be answered</a>
+</section>
+
+<section id="questions">
+  <div class="sec-head">
+    <div class="eyebrow">Step 9 · Today vs future questions</div>
+    <h2>The questions people ask, and how they get answered</h2>
+    <p class="muted">A useful sprint lens: every persona is really asking a few questions. Today a human answers them, late. In the future state the system answers them, early.</p>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Who asks</th><th>The question</th><th>How it's answered today</th><th>How it should be answered</th></tr></thead>
+      <tbody>
+        <tr><td>AE</td><td><b>Will this deal pass?</b></td><td>Submit and wait to find out, 54% of the time it does</td><td>A pre-check against policy shows pass / fix / needs approval before submitting</td></tr>
+        <tr><td>AE</td><td><b>What does this flag mean and how do I fix it?</b></td><td>Ask FBS or a colleague</td><td>The flag explains itself in plain language with the fix attached</td></tr>
+        <tr><td>AE</td><td><b>Where is my deal and who has it?</b></td><td>Email the approver, then email again</td><td>Live status and expected decision time on the deal</td></tr>
+        <tr><td>AE</td><td><b>I changed one line. Do I start again?</b></td><td>Yes, full re-approval</td><td>Only the approvers affected by the change see it again</td></tr>
+        <tr><td>Approver</td><td><b>What's unusual about this deal?</b></td><td>Read attachments and threads to rebuild context</td><td>A summary of deviations from the norm, with rationale and similar past deals</td></tr>
+        <tr><td>Approver</td><td><b>Do I even need to look at this?</b></td><td>Every deal lands in the queue</td><td>Low-risk deals within policy are auto-approved and logged</td></tr>
+        <tr><td>CFO / audit</td><td><b>Why was this approved, and by whom?</b></td><td>Reconstruct from email, if possible</td><td>Decision and rationale stored on the deal record</td></tr>
+        <tr><td>CRO</td><td><b>Where are deals stalling?</b></td><td>Anecdote</td><td>Cycle time by stage, approver and deal type</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <a class="next" href="#good"><b>Next · Step 10</b>The principles the future state must follow</a>
+</section>
+
+<section id="good">
+  <div class="sec-head">
+    <div class="eyebrow">Step 10 · What good looks like</div>
+    <h2>What good looks like, as design principles</h2>
+    <p class="muted">Principles rather than features. Each idea your team generates should serve at least one of these.</p>
+  </div>
+  <div class="principles">
+    <div class="principle"><h3>One deal, one record</h3><p>Pricing, configuration, rationale and decisions live in one place. Nothing is re-keyed.</p></div>
+    <div class="principle"><h3>Rules visible up front</h3><p>Policy is checked while the deal is built, so failures surface before submission.</p></div>
+    <div class="principle"><h3>Scrutiny matches risk</h3><p>Low-risk deals within policy go straight through. Human attention goes to real exceptions.</p></div>
+    <div class="principle"><h3>Re-approve only what changed</h3><p>A change goes back to the approvers it affects, not to the start of the chain.</p></div>
+    <div class="principle"><h3>Decision-ready for approvers</h3><p>An approver sees what is different, why, and what it risks, on one screen.</p></div>
+    <div class="principle"><h3>The compliant route is the fast route</h3><p>Bypassing gives no speed advantage, so the audit trail stays whole by default.</p></div>
+  </div>
+  <a class="next" href="#prioritise"><b>Next · Step 11</b>Which slice we build first, and why</a>
+</section>
+
+<section id="prioritise">
+  <div class="sec-head">
+    <div class="eyebrow">Step 11 · What we build first</div>
+    <h2>Choosing the highest-value slice to prototype</h2>
+    <p class="muted">You have a day. Score candidate slices on value (KPIs moved), feasibility on synthetic data, and how well they demo. These are problem areas, not designs; your team decides what to build inside the winner.</p>
+  </div>
+  <div class="slice-head"><span>Candidate slice</span><span>Value</span><span>Feasible</span><span>Demo</span></div>
+  <div class="slices">
+    <div class="slice top"><div class="name">Pre-submission deal check (A + D)<small>Catch policy, LEP and DHI issues before submit. Moves first pass, re-submissions, admin hours.</small></div><span class="dots">●●●<i>●</i></span><span class="dots">●●●<i>●</i></span><span class="dots">●●●●</span></div>
+    <div class="slice"><div class="name">Risk-based routing and auto-approval<small>Moves auto-approval and cycle time; needs clear DoA rules.</small></div><span class="dots">●●●●</span><span class="dots">●●<i>●●</i></span><span class="dots">●●●<i>●</i></span></div>
+    <div class="slice"><div class="name">Approver decision pack<small>Moves approver time and audit quality.</small></div><span class="dots">●●<i>●●</i></span><span class="dots">●●●<i>●</i></span><span class="dots">●●●<i>●</i></span></div>
+    <div class="slice"><div class="name">Delta re-approval<small>Moves re-submission cost; depends on routing logic.</small></div><span class="dots">●●●<i>●</i></span><span class="dots">●●<i>●●</i></span><span class="dots">●●<i>●●</i></span></div>
+    <div class="slice"><div class="name">Excel-to-CPQ single pricing record<small>High value, but a heavy integration story for one day.</small></div><span class="dots">●●●<i>●</i></span><span class="dots">●<i>●●●</i></span><span class="dots">●●<i>●●</i></span></div>
+  </div>
+  <p class="muted">These scores are a starting opinion for your team to argue with. A strong pitch often prototypes one slice and shows the others on the roadmap.</p>
+  <a class="next" href="#mission"><b>Next · Step 12</b>That slice, running at day 90</a>
+</section>
+
+<section id="mission">
+  <div class="sec-head">
+    <div class="eyebrow">Step 12 · Day 90: the future state running</div>
+    <h2>Project First Yes, day 90: the future state is already running</h2>
+    <p class="muted">The mission slide changes the stance. You aren't proposing a change; you're an RDE reinvention pod at the end of your first 90 days, showing how the future state operates and asking leadership to back the next 90. Messy data is intentional: show it working and recommend fixes, don't clean it.</p>
+  </div>
+  <p class="ask">The one question leadership must be able to answer: “Do we understand how the agents have changed the way we work, and do we back the next 90 days?”</p>
+  <div class="reframe">
+    <div><h3>From “we propose”</h3><ul><li>Diagnosis and options</li><li>A design for a future state</li><li>A projected business case</li></ul></div>
+    <div><h3>To “we delivered, here's what's next”</h3><ul><li>Future-state workflow: who does what, where agents act</li><li>A working end-to-end demo (mocked is fine)</li><li>Evidence of what changed in the first 90 days</li><li>Next 90-day plan: priorities, scale path, leadership asks</li></ul></div>
+  </div>
+
+  <h3>Future-state workflow: who does what, and where agents act</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Step</th><th>Today</th><th>Day 90</th><th>Who decides</th></tr></thead>
+      <tbody>
+        <tr><td><b>Offer to quote</b></td><td>AE re-types the Excel offer into CPQ line by line, checking the Pricing App</td><td><span class="tag agent">Agent</span> Quote prep agent builds the BOM in CPQ from the offer, with current SKUs and prices</td><td><span class="tag human">AE</span> reviews and owns the quote</td></tr>
+        <tr><td><b>Deal health</b></td><td>DHI flags in jargon; AE asks FBS or raises a ServiceNow ticket</td><td><span class="tag agent">Agent</span> Deal health agent explains each flag in plain language, points to the line, proposes the fix (LEP, phasing, auto-attached AI unit)</td><td><span class="tag human">AE</span> accepts or rejects each fix</td></tr>
+        <tr><td><b>Revenue compliance</b></td><td>ASC 606 not checked at quote time</td><td><span class="tag agent">Agent</span> Compliance agent checks SSP and license model on subscription and consumption lines before submit</td><td><span class="tag human">Finance</span> owns the rules</td></tr>
+        <tr><td><b>Submit</b></td><td>Submit and hope; the ML score is ignored</td><td><span class="tag agent">Agent</span> Pre-check gate: pass / fix / needs approval, with a reason the AE can read</td><td><span class="tag human">AE</span> submits when ready</td></tr>
+        <tr><td><b>Approve</b></td><td>Every deal to the First Approver; email threads; full restart on any change</td><td><span class="tag agent">Agent</span> Routing agent auto-approves below the agreed risk and ACV threshold, sends a decision pack for the rest, and re-routes only what changed</td><td><span class="tag human">Approvers</span> per DoA, above threshold</td></tr>
+        <tr><td><b>Record</b></td><td>Rationale in email; offline approvals unrecorded</td><td><span class="tag agent">Agent</span> Every decision, waiver and flag resolution logged with actor, time and reason</td><td><span class="tag human">GCF</span> audits</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">What changes for people: AEs stop re-typing and guessing. FBS moves from error-chasing to exceptions and coaching. Approvers see only deals that need judgement. GCF sets the rules the agents follow.</p>
+
+  <h3>Evidence of impact at day 90</h3>
+  <p class="muted">Show it by replaying the Appendix A quotes through the pre-check, and label it clearly as a replay on synthetic data.</p>
+  <div class="proofs">
+    <div class="proof"><span class="big">33% → 82%</span><p>Version-1 first-pass rate if the preventable rejections had been caught before submit. That meets the 80% target.</p><span class="src">16 of 22 version-1 rejections were preventable</span></div>
+    <div class="proof"><span class="big">401 days</span><p>Approval time spent on the 41 preventable rejections, across €30.1M of quoted ACV.</p><span class="src">days_in_approval on preventable rejections</span></div>
+    <div class="proof"><span class="big">17 → 0</span><p>Consumption and overage lines reaching approval without an SSP, once the compliance check runs at quote time.</p><span class="src">bom_line_items.csv</span></div>
+    <div class="proof"><span class="big">40% → 0</span><p>Rejections with no reason given, because the pre-check and decision pack always state one.</p><span class="src">approval_events.csv</span></div>
+  </div>
+
+  <h3>The conversational layer: one front door to every deal</h3>
+  <p class="muted">Anyone can ask about a deal, get a summary or report, or change deal data by talking to it, in Teams or inside CPQ. It replaces AskQ2C, the policy chatbot that fails on edge cases, with one grounded in the actual deal data and rules. The chat is the front door; the agents behind it do the work.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Who</th><th>Asks</th><th>Type</th></tr></thead>
+      <tbody>
+        <tr><td>Lars · AE</td><td>“Why was my quote rejected, and what do I fix?” → “Set Year-1 to 50% and re-check.”</td><td><span class="tag data">Read</span> <span class="tag agent">Write</span></td></tr>
+        <tr><td>Mia · GCF Manager</td><td>“Show DACH deals waiting over 10 days with open blockers.” / “Give me this week's approval report.”</td><td><span class="tag data">Read</span> <span class="tag data">Report</span></td></tr>
+        <tr><td>Priya · VP Commercial Finance</td><td>“Which consumption deals are missing an SSP?”</td><td><span class="tag data">Read</span></td></tr>
+        <tr><td>Sasha · CRO</td><td>“How much ARR is stuck in approval, and why?”</td><td><span class="tag data">Report</span></td></tr>
+        <tr><td>CRE</td><td>“Which high-risk renewals have no CRE yet?” → “Assign me to Bratislava Group.”</td><td><span class="tag data">Read</span> <span class="tag agent">Write</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="reframe">
+    <div><h3>Silos connected, not replaced</h3><ul><li>CPQ stays the system of record for quotes</li><li>Agents read CPQ, CRM, ONE360, the Pricing App, the SKU catalogue and the policy rules through connectors</li><li>One deal context for every question, whatever system the answer lives in</li></ul></div>
+    <div><h3>Guardrails on add, edit and delete</h3><ul><li>Reading is open by role; changes need the user to confirm first</li><li>Every change is written to CPQ and logged with who, when and why</li><li>Permissions follow role and DoA: the agent never approves above threshold or prices below LEP without escalation</li><li>No hard delete of approval records: void them with a reason</li></ul></div>
+    <div><h3>What to demo on the day</h3><ul><li>Three or four questions on the real CSVs</li><li>One change with confirmation and the audit entry it creates</li><li>One generated report for Mia</li></ul></div>
+  </div>
+
+  <h3>Recommendations, not fixes: the messy data</h3>
+  <p class="muted">The mission says don't perfect the data or fix production systems. So we work around these issues in the demo and hand Nexlara a recommendation and an owner for each.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>What we found</th><th>Evidence</th><th>Recommendation</th><th>Owner</th></tr></thead>
+      <tbody>
+        <tr><td><b>Approval days don't add up</b></td><td>Some days_in_approval values don't match the submission and approval dates</td><td>Calculate cycle time from event timestamps, not a stored field</td><td>GCF operations</td></tr>
+        <tr><td><b>No shared account ID</b></td><td>Renewal signals join to opportunities by account name, so some don't match</td><td>One account ID across CRM, ONE360 and renewal data</td><td>CRM owner</td></tr>
+        <tr><td><b>Missing selling prices</b></td><td>20 of 66 SKUs have no published SSP; 17 consumption and overage lines quoted without one</td><td>No SKU becomes quotable without an SSP</td><td>Priya · Commercial Finance</td></tr>
+        <tr><td><b>Rejections without reasons</b></td><td>33 of 82 rejection events have no comment; many others are vague (“Please address the flagged items”)</td><td>A reason code and a specific comment are required to reject</td><td>Mia · GCF</td></tr>
+        <tr><td><b>Flags closed without a trail</b></td><td>76 of 174 flags have no mitigation comment; 59 have no approver comment</td><td>Every flag resolution records how it was fixed or why it was waived</td><td>GCF + CPQ admin</td></tr>
+        <tr><td><b>Rejections the flags don't explain</b></td><td>8 of 49 rejected quotes had no DHI flags at all</td><td>Turn recurring rejection reasons into new flag rules</td><td>GCF</td></tr>
+        <tr><td><b>An ML score nobody can trust</b></td><td>Average 0.53 on approved and rejected quotes alike, despite the reported ~80% accuracy</td><td>Re-validate it on recent data, show its reasons, or retire it in favour of the explained pre-check</td><td>Data science team</td></tr>
+        <tr><td><b>FBS on almost everything</b></td><td>Assigned on 81% of opportunities, though meant to be threshold-based</td><td>Enforce the threshold; let the pre-check handle routine deals</td><td>FBS lead</td></tr>
+        <tr><td><b>AI unit removal outside CPQ</b></td><td>45 auto-attached lines; removal needs a ServiceNow ticket</td><td>Remove or justify inside CPQ, with the reason logged</td><td>CPQ product owner</td></tr>
+        <tr><td><b>Offline approvals invisible</b></td><td>3.4% bypass rate; bypass log is restricted</td><td>Capture every offline approval as a record with a rationale</td><td>CFO office</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Next 90 days</h3>
+  <div class="reframe">
+    <div><h3>Priorities</h3><ul><li>Auto-approval for pre-approved corporate configurations</li><li>Delta re-approval: only re-route what changed</li><li>Capture offline approvals as records (bypass 3.4% → &lt;1%)</li></ul></div>
+    <div><h3>Scale-up path</h3><ul><li>DACH first, then North America, then the other three geographies</li><li>Renewal rescue on the same engine: 7 high-risk renewals, €6.2M ARR, no CRE yet</li><li>Retire DMT and AskQ2C as their functions move into CPQ</li></ul></div>
+    <div><h3>Leadership asks</h3><ul><li>Agree the auto-approval threshold with GCF and the MU CFO</li><li>Publish missing SSPs (20 of 66 SKUs)</li><li>Name owners for agent rules and guardrails</li><li>Confirm any commission-timing impact</li></ul></div>
+  </div>
+  <a class="next" href="#value"><b>Next · Step 13</b>What it is worth in euros</a>
+</section>
+
+<section id="value">
+  <div class="sec-head">
+    <div class="eyebrow">Step 13 · Value and commercials</div>
+    <h2>From KPIs to business outcomes to commercials</h2>
+    <p class="muted">Read left to right: what you change, which driver it moves, what the business gets, and how it shows up in money.</p>
+  </div>
+  <div class="vtree">
+    <div class="vcol"><h3>Design lever</h3>
+      <div class="vcell">Single deal record, no re-keying</div>
+      <div class="vcell">Pre-submission policy check</div>
+      <div class="vcell">Risk-based routing and auto-approval</div>
+      <div class="vcell">Delta re-approval and decision pack</div>
+    </div>
+    <div class="vcol"><h3>KPI moved</h3>
+      <div class="vcell">AE admin 6.4h → 2.5h</div>
+      <div class="vcell">First pass 54% → 80%, re-submissions 1.8 → 0.5</div>
+      <div class="vcell">Auto-approval 12% → 35%</div>
+      <div class="vcell">Cycle 9.2d → 4.0d</div>
+    </div>
+    <div class="vcol"><h3>Business outcome</h3>
+      <div class="vcell">More selling time per AE</div>
+      <div class="vcell">Less rework for AEs, FBS and approvers</div>
+      <div class="vcell">Approver capacity freed for complex deals; scales with subscription volume</div>
+      <div class="vcell">Fewer deals slip past customer deadlines or quarter end</div>
+    </div>
+    <div class="vcol money"><h3>Commercial impact</h3>
+      <div class="vcell">Capacity value (hours × loaded cost) or extra pipeline per AE</div>
+      <div class="vcell">Cost-to-serve per deal falls</div>
+      <div class="vcell">Growth without adding approvers or FBS headcount</div>
+      <div class="vcell">~€20M ARR protected (€25M → &lt;€5M)</div>
+    </div>
+  </div>
+
+  <h3>Can we really count it? Sort value into three buckets</h3>
+  <div class="bank">
+    <div class="hard"><h3>Hard value</h3><p><b>ARR protected from delay.</b> The brief gives the number (~€20M). It's the headline, so say clearly how cycle time causes it: deals slip, customers walk, renewals lapse.</p></div>
+    <div class="soft"><h3>Capacity value</h3><p><b>Hours saved</b> become real money only if they're redeployed. Present them as person-days returned to selling, and say what the AE does with them, rather than claiming a cost cut.</p></div>
+    <div class="risk"><h3>Risk and strategic value</h3><p><b>Audit traceability, DoA compliance, fair treatment, readiness for subscription pricing.</b> Hard to price, easy to lose credibility on, so describe it in words, not euros.</p></div>
+  </div>
+  <p class="muted"><b>Avoid double counting.</b> Cycle time and ARR lost measure the same effect. Count the ARR once, and use cycle time as the evidence behind it.</p>
+
+  <h3>Capacity calculator</h3>
+  <div class="calc">
+    <div class="inputs">
+      <p class="muted" style="font-size:.85rem">Deal volume and cost aren't on the slide. The defaults are <b>examples only</b>; replace them with figures from the full brief.</p>
+      <label for="deals">Deals per year<input id="deals" type="number" min="0" step="100" value="3000"></label>
+      <label for="rate">Loaded cost per hour (€)<input id="rate" type="number" min="0" step="5" value="85"></label>
+      <label for="loop">Approver hours per approval loop<input id="loop" type="number" min="0" step="0.25" value="1.5"></label>
+    </div>
+    <div class="outs" aria-live="polite">
+      <div class="out"><span class="v num" id="o-ae">–</span><span class="k">AE hours returned (3.9h × deals)</span></div>
+      <div class="out"><span class="v num" id="o-ap">–</span><span class="k">Approver hours saved (1.3 fewer loops × deals)</span></div>
+      <div class="out"><span class="v num" id="o-days">–</span><span class="k">Person-days returned (8h days)</span></div>
+      <div class="out"><span class="v num" id="o-fte">–</span><span class="k">FTE equivalent (≈ 210 days/yr)</span></div>
+      <div class="out wide"><span class="v num" id="o-fbs">–</span><span class="k">FBS cost avoided (€380 → €150 per quote)</span></div>
+      <div class="out wide"><span class="v num" id="o-eur">–</span><span class="k">Capacity value per year, on top of ~€20M ARR protected</span></div>
+    </div>
+  </div>
+  <a class="next" href="#team"><b>Next · Step 14</b>Who in our pod delivers each part</a>
+</section>
+
+<section id="team">
+  <div class="sec-head">
+    <div class="eyebrow">Step 14 · Our pod and the pitch</div>
+    <h2>Your pod of five, mapped to the RDE pod model</h2>
+    <p class="muted">The RDE model has five dedicated roles and three shared ones. With five people, each person takes one dedicated role, and three of you also wear a shared hat. Swap names if your strengths differ; what matters is that every role has a named owner.</p>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>RDE role</th><th>Type</th><th>Who in our pod</th><th>Owns in this case</th><th>Day-90 deliverable</th></tr></thead>
+      <tbody>
+        <tr><td><b>RDE Pod Lead</b></td><td><span class="tag human">Dedicated</span></td><td>Spec</td><td>Scope, sequencing, the persona-session plan, clearing blockers, the leadership asks</td><td>Next 90-day plan</td></tr>
+        <tr><td><b>Domain &amp; Process Reinventor</b></td><td><span class="tag human">Dedicated</span></td><td>Business</td><td>Current vs future workflow, which human steps agents replace or support, the DoA tiers that stay</td><td>Future-state workflow</td></tr>
+        <tr><td><b>Full-Stack FDE</b></td><td><span class="tag human">Dedicated</span></td><td>FDE</td><td>The agents and the end-to-end demo on D365-shaped data</td><td>Working demo</td></tr>
+        <tr><td><b>AI Model Specialist</b></td><td><span class="tag human">Dedicated</span></td><td>AI &amp; Data</td><td>Which model does what; rules vs LLM; why the current ML score fails and what replaces it</td><td>Agent design, model choices</td></tr>
+        <tr><td><b>Data Specialist</b></td><td><span class="tag human">Dedicated</span></td><td>Quality</td><td>Joins across the CSVs, data gaps found, derived metrics, agent test cases and guardrails</td><td>Evidence of impact</td></tr>
+        <tr><td><b>Value Architect</b></td><td><span class="tag shared">Shared hat</span></td><td>Business</td><td>Value tree, displacement vs augmentation, payback, 60% scenario</td><td>Business case</td></tr>
+        <tr><td><b>Ecosystem Architect</b></td><td><span class="tag shared">Shared hat</span></td><td>FDE</td><td>How agents fit D365 CPQ, CRM, Power Platform and Azure AI; which side tools retire</td><td>Architecture diagram</td></tr>
+        <tr><td><b>Change Lead</b></td><td><span class="tag shared">Shared hat</span></td><td>Spec</td><td>Adoption plan, FBS transition, AI champions, the day-90 ownership model</td><td>Adoption and change plan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">AI &amp; Data has the lightest load, so that person also backs up Quality on data work. If your strongest data person is the AI &amp; Data member, swap: they take Data Specialist, and Quality takes test design and guardrails under them.</p>
+
+  <h3>The client team, mapped to the personas</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Client team role (RDE slide)</th><th>Nexlara persona</th><th>Why they matter to us</th></tr></thead>
+      <tbody>
+        <tr><td>Business owner</td><td>Sasha Lindqvist · CRO</td><td>Backs the next 90 days; cares about ARR and growth</td></tr>
+        <tr><td>Process expert</td><td>Mia Hoffmann · GCF Manager</td><td>Owns approval rules and thresholds; decides whether auto-approval is safe</td></tr>
+        <tr><td>Process expert (finance)</td><td>Priya Nair · VP Commercial Finance</td><td>ASC 606, margin and audit</td></tr>
+        <tr><td>User</td><td>Lars Brandt · Senior AE</td><td>The adoption test: would he use it without being told?</td></tr>
+        <tr><td>Change and product owner</td><td>James Kaur · Head of CX Transformation</td><td>Counterpart for our Change Lead; owns how the new way of working lands</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Team name ideas</h3>
+  <div class="names">
+    <div class="tname pick"><b>First Pass</b><span>Recommended. Names the KPI that drives all the others.</span></div>
+    <div class="tname"><b>Day Four</b><span>The 4.0-day target as an identity.</span></div>
+    <div class="tname"><b>Green Light</b><span>Approval, simply said.</span></div>
+    <div class="tname"><b>Zero Resubmit</b><span>Bold, and easy to remember.</span></div>
+    <div class="tname"><b>Clear Path</b><span>From quote to yes, without detours.</span></div>
+    <div class="tname"><b>One Deal</b><span>The single-record principle.</span></div>
+  </div>
+
+  <h3>The pitch, told from day 90</h3>
+  <p class="muted">Covers both the mission slide's four deliverables and the brief's 7-slide list.</p>
+  <div class="story">
+    <div class="beat"><span class="when">Then</span><p>Lars's deal 90 days ago: 84% of rejections preventable, recurring deals failing three to four times as often as perpetual ones. <span class="muted">· Reinventor</span></p></div>
+    <div class="beat"><span class="when">Now</span><p>The future-state workflow: who does what, where agents act, which DoA tiers stay. <span class="muted">· Reinventor</span></p></div>
+    <div class="beat"><span class="when">Demo</span><p>Lars's real rejected quote, end to end: offer → quote prep → explained flags → ASC 606 check → pre-check pass → routed or auto-approved → logged. <span class="muted">· FDE</span></p></div>
+    <div class="beat"><span class="when">How it's built</span><p>Agents on D365 CPQ and CRM, human decision points, failure modes, why it's AI-native. <span class="muted">· Ecosystem Architect + AI Model Specialist</span></p></div>
+    <div class="beat"><span class="when">Evidence</span><p>What changed in 90 days: first pass 33% → 82% on the replay, 401 approval days removed, SSP gaps closed. Then value: displacement vs augmentation, the 60% view, payback. <span class="muted">· Data Specialist + Value Architect</span></p></div>
+    <div class="beat"><span class="when">People</span><p>How work changed for AEs, FBS and approvers; champions, guardrails, owners. <span class="muted">· Change Lead</span></p></div>
+    <div class="beat"><span class="when">Next 90</span><p>Priorities, scale path to all geographies and renewals, the growth lever, and the leadership asks. Close on “do you back the next 90 days?” <span class="muted">· Pod Lead</span></p></div>
+  </div>
+  <a class="next" href="#path"><b>Next · Step 15</b>The order of work on sprint day</a>
+</section>
+
+<section id="path">
+  <div class="sec-head">
+    <div class="eyebrow">Step 15 · How we get there on the day</div>
+    <h2>A high-level path from brief to outcome</h2>
+    <p class="muted">Not the solution: the order of thinking. The phases follow the RDE flow (prioritise → design → build → adopt and scale), and each produces a deliverable.</p>
+  </div>
+  <div class="phases">
+    <div class="phase"><span class="when">Prioritise · Diagnose</span><h3>Let the data talk first</h3><ul><li>Derive the three required metrics and document the method</li><li>Rank rejection reasons and flags by cost</li><li>Question the targets</li><li>Use no free session on anything the data answers</li></ul><span class="out">→ Current-state diagnosis · Data Specialist + Reinventor lead</span></div>
+    <div class="phase"><span class="when">Prioritise · Decide</span><h3>Choose one story and defend it</h3><ul><li>Score directions A–G on value, feasibility and demo</li><li>Write the one-line thesis</li><li>Pick the primary persona and the growth lever</li><li>Name what you won't build</li></ul><span class="out">→ Choice and rationale · Pod Lead + Value Architect</span></div>
+    <div class="phase"><span class="when">Design</span><h3>Draw the future state</h3><ul><li>Current vs future swim-lane</li><li>Which DoA tiers stay, and what triggers auto-approval</li><li>Where humans stay in the loop</li><li>Architecture sketch with failure modes</li></ul><span class="out">→ Future-state workflow + architecture · Reinventor + Ecosystem Architect</span></div>
+    <div class="phase"><span class="when">Build</span><h3>Make one slice real</h3><ul><li>Runs on the provided CSVs, not placeholders</li><li>Output a non-technical person can read</li><li>Demo 1 early, adjust, demo 2</li><li>Edge cases: LEP, phasing, SSP, auto-attach</li></ul><span class="out">→ Working demo · FDE + AI Model Specialist</span></div>
+    <div class="phase"><span class="when">Adopt &amp; scale</span><h3>Turn it into a decision</h3><ul><li>Investment, run cost, payback, 60% scenario</li><li>30/60/90-day leading indicators</li><li>FBS transition, guardrails, owners</li><li>Rehearse Q&amp;A, including Disrupt or Defend</li></ul><span class="out">→ Evidence of impact, next 90-day plan, deck · Value Architect + Change Lead + Pod Lead</span></div>
+  </div>
+
+  <h3>Use the persona sessions on purpose</h3>
+  <p class="muted">Three free sessions, then each question costs a demo, and at least two targeted demos are required. Spend sessions only where the answer changes your design.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>When</th><th>Who</th><th>What to ask or show</th><th>What it unlocks</th></tr></thead>
+      <tbody>
+        <tr><td>Free 1</td><td>Mia Hoffmann · GCF Manager</td><td>Where are the DoA thresholds, and below what risk and ACV would she accept no human review? Ask about bypasses.</td><td>Auto-approval rules; may release <span class="num">approval_bypass_log.csv</span></td></tr>
+        <tr><td>Free 2</td><td>Lars Brandt · Senior AE</td><td>What makes him work around the process? How does approval timing affect his commission?</td><td>Adoption design; may release <span class="num">seller_quota_and_compensation.csv</span></td></tr>
+        <tr><td>Keep in reserve</td><td>Sasha Lindqvist · CRO</td><td>Which growth lever leadership values most</td><td>Only if your choice of story is still open</td></tr>
+        <tr><td>Demo 1</td><td>Lars</td><td>The pre-check on one of his real rejected quotes</td><td>Tests the assumption that he'd act on guidance before submitting</td></tr>
+        <tr><td>Demo 2</td><td>Mia or Priya Nair · VP Commercial Finance</td><td>The approver view: explained flags, SSP and ASC 606 check, audit trail</td><td>Tests whether finance would trust auto-approval and which guardrails they need</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Questions your business case must answer</h3>
+  <ol class="qs">
+    <li>What does phase 1 cost to build and run, at today's and scaled volume?</li>
+    <li>Which activities disappear (displacement) and which outcomes improve (augmentation)?</li>
+    <li>When does cumulative value pass cumulative cost?</li>
+    <li>What if you capture only 60% of the projected value?</li>
+    <li>Which leading indicators prove it's working at 30, 60 and 90 days? For example: share of quotes passing the pre-check, version-1 approval rate, rejections without a comment, SSP coverage.</li>
+    <li>What happens to FBS roles, and does anything change commission timing?</li>
+    <li>How does it scale from DACH to all five geographies?</li>
+    <li>Disrupt or defend: would a competitor without this process at all beat Nexlara in 18 months?</li>
+  </ol>
+  <a class="next" href="#check"><b>Next · Step 16</b>Every requirement in the brief and mission, checked against this page</a>
+</section>
+
+<section id="check">
+  <div class="sec-head">
+    <div class="eyebrow">Step 16 · Brief check</div>
+    <h2>Everything the brief and mission ask for, and where we stand</h2>
+    <p class="muted">Checked line by line against participant-brief.md and the mission slide. <span class="tag w1">Covered</span> is on this page; <span class="tag w3">Partly</span> has a gap named; <span class="tag flow">Missing</span> isn't done yet.</p>
+  </div>
+
+  <h3>Mission slide</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Requirement</th><th>Status</th><th>Where, or what's missing</th></tr></thead>
+    <tbody>
+      <tr><td>Pod at the end of the first 90 days</td><td><span class="tag w1">Covered</span></td><td>Step 12</td></tr>
+      <tr><td>Present how the future state operates</td><td><span class="tag w1">Covered</span></td><td>Steps 2 and 12 (workflow)</td></tr>
+      <tr><td>Present the plan for the next 90 days</td><td><span class="tag w1">Covered</span></td><td>Step 12, Step 1 (Wave 3)</td></tr>
+      <tr><td>Messy data: recommend, don't fix</td><td><span class="tag w1">Covered</span></td><td>Step 12, recommendations table</td></tr>
+      <tr><td>Future-state workflow: who does what, where agents act</td><td><span class="tag w1">Covered</span></td><td>Step 12</td></tr>
+      <tr><td>Working demo, end to end</td><td><span class="tag flow">Missing</span></td><td>Not built. Blueprint in prototype-blueprint.md</td></tr>
+      <tr><td>Evidence of impact in the first 90 days</td><td><span class="tag w1">Covered</span></td><td>Step 12. It's a replay on synthetic data; say so.</td></tr>
+      <tr><td>Next 90 days: priorities, scale-up, leadership asks</td><td><span class="tag w1">Covered</span></td><td>Step 12</td></tr>
+      <tr><td>Explain the value to the customer</td><td><span class="tag w3">Partly</span></td><td>Steps 3 and 13. No investment or payback figures yet</td></tr>
+      <tr><td>Leadership can answer “do we back the next 90 days?”</td><td><span class="tag w1">Covered</span></td><td>Steps 12 and 14</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Brief §15 · Deliverables by end of day</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Deliverable and what it must contain</th><th>Status</th><th>Where, or what's missing</th></tr></thead>
+    <tbody>
+      <tr><td><b>Current-state diagnosis:</b> what's broken, where, what it costs; prioritisation; derived metrics with method</td><td><span class="tag w1">Covered</span></td><td>Steps 1, 5, 8. Method in analysis/derived_metrics.py</td></tr>
+      <tr><td><b>Future-state design:</b> current vs future, what stays, where humans stay; <b>which DoA tiers remain and what triggers auto-approval</b></td><td><span class="tag w3">Partly</span></td><td>The auto-approval trigger is only “below an agreed threshold”. Needs a concrete rule: see decisions below</td></tr>
+      <tr><td><b>Agentic architecture:</b> diagram, components, data flows, CPQ and CRM integrations, HITL points, failure modes, why AI-native, phase 1 in 90 days</td><td><span class="tag w3">Partly</span></td><td>Agents and HITL are described. No diagram; failure modes are only in the blueprint file</td></tr>
+      <tr><td><b>Working prototype:</b> runnable, on the provided data, readable by non-technical people, demoed to at least one persona</td><td><span class="tag flow">Missing</span></td><td>Not built</td></tr>
+      <tr><td><b>Adoption and change plan:</b> early adopters, change mechanism, FBS workforce impact, day-90 ownership (named artifacts, AI governance model, AI champions), guardrails</td><td><span class="tag w3">Partly</span></td><td>Early adopters, FBS shift, champions and guardrails are named. Named artifacts and an AI governance model are missing</td></tr>
+      <tr><td><b>Business case:</b> investment, run cost, displacement and augmentation quantified, payback and ROI, 30/60/90 measurement plan, growth lever, 60% view, phasing</td><td><span class="tag w3">Partly</span></td><td>Logic, leading indicators and phasing are done. No investment, run cost, payback or 60% figures</td></tr>
+      <tr><td><b>Pitch deck:</b> 5–7 slides</td><td><span class="tag flow">Missing</span></td><td>Storyline in Step 14; slides not made</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Brief §10 · Constraints</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Constraint</th><th>Status</th><th>Where, or what's missing</th></tr></thead>
+    <tbody>
+      <tr><td>1. DoA non-negotiable above thresholds</td><td><span class="tag w1">Covered</span></td><td>Step 12: approvers decide above threshold</td></tr>
+      <tr><td>2. D365 CPQ stays the system of record</td><td><span class="tag w1">Covered</span></td><td>Step 12</td></tr>
+      <tr><td>3. Every decision, bypass, waiver and flag resolution logged with actor, time, rationale</td><td><span class="tag w1">Covered</span></td><td>Step 12, workflow “Record” row</td></tr>
+      <tr><td>4. ASC 606: performance obligations, SSP allocation, <b>variable consideration</b> (overage, true-ups)</td><td><span class="tag w3">Partly</span></td><td>SSP is covered. Performance obligations, price allocation and overage/true-up handling are not</td></tr>
+      <tr><td>5. Licence transition to 80% recurring</td><td><span class="tag w1">Covered</span></td><td>Step 4 story</td></tr>
+      <tr><td>6. Seller experience: no extra work for AEs</td><td><span class="tag w1">Covered</span></td><td>Steps 3 and 12. Needs proof in the Lars demo</td></tr>
+      <tr><td>7. Compensation: flag any effect on commission timing</td><td><span class="tag w3">Partly</span></td><td>Only listed as an ask. State it plainly: auto-approval books deals sooner (earlier commission); the pre-check blocks submitting a quote with errors</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Brief §4, §7, §8, §9, §13, §14, §17</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Ask</th><th>Status</th><th>Where, or what's missing</th></tr></thead>
+    <tbody>
+      <tr><td>Interrogate the leadership targets</td><td><span class="tag w1">Covered</span></td><td>Step 5</td></tr>
+      <tr><td>Approvals per revision: deduce it and set a target</td><td><span class="tag w1">Covered</span></td><td>Step 5: 1.47 now; target 1.0, and 0 for pre-approved</td></tr>
+      <tr><td>Name the growth lever the solution unlocks (§7)</td><td><span class="tag w3">Partly</span></td><td>We say “all motions”. The brief wants one: see decisions below</td></tr>
+      <tr><td>ML score: use, extend, challenge or replace (§8)</td><td><span class="tag w1">Covered</span></td><td>Step 4: challenged, replaced by an explained pre-check</td></tr>
+      <tr><td>Document platform choices and rationale (§9)</td><td><span class="tag w3">Partly</span></td><td>D365 / Power Platform / Azure named; no rationale per component</td></tr>
+      <tr><td>Quarter-end backlog 38% → 20% (§13)</td><td><span class="tag w3">Partly</span></td><td>Mentioned; no specific lever</td></tr>
+      <tr><td>3 free sessions; at least 2 targeted demos (§14)</td><td><span class="tag w1">Covered</span></td><td>Step 15 plan. Demos need the prototype</td></tr>
+      <tr><td>Ask the right questions to release the restricted files (§17)</td><td><span class="tag w1">Covered</span></td><td>Step 15</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Brief §16 · Guiding questions we haven't answered yet</h3>
+  <ol class="qs">
+    <li>What is reusable across deals and what is deal-specific, and so what should an agent remember vs recalculate?</li>
+    <li>How does the design stop the same rejection reason recurring on the same AE's deals?</li>
+    <li>How do incentives and compensation interact with quote quality?</li>
+    <li>What happens when a customer asks for something not in a pre-approved catalogue?</li>
+    <li>How does variable consideration (overage, true-ups) complicate quoting and approval?</li>
+    <li>Exactly when may a deal be approved with zero human involvement (signals, thresholds, audit, guardrails)?</li>
+    <li>What changes when scaling from DACH to all five geographies?</li>
+  </ol>
+
+  <h3>Where we assumed rather than read</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Our assumption</th><th>Why it's ours, not the brief's</th></tr></thead>
+    <tbody>
+      <tr><td>Six rejection codes count as “preventable” (84%)</td><td>Our judgement of the codes: DATA_ERROR, MISSING_MCCA, DHI_FLAG_UNRESOLVED, PHASING_NONCOMPLIANT, MISSING_JUSTIFICATION, PRICE_BELOW_LEP</td></tr>
+      <tr><td>Replay 33% → 82% first pass</td><td>Assumes every preventable rejection is fixed before submit</td></tr>
+      <tr><td>~€20M ARR protected</td><td>The gap between the brief's current and target figures, not a calculation</td></tr>
+      <tr><td>The €25M delay loss and €25M renewal churn are the same money</td><td>Our reading; the brief doesn't say</td></tr>
+      <tr><td>Calculator defaults (3,000 deals, €85/hour, 1.5 approver hours per loop)</td><td>Invented examples; the brief gives no deal volume</td></tr>
+      <tr><td>Day 90 = the brief's “Phase 1 in 90 days”</td><td>How we reconcile the mission slide with the brief</td></tr>
+      <tr><td>The agents, the conversational layer, notifications, pod role mapping</td><td>Our design choices, not given in the brief</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Decisions the pod must make</h3>
+  <ol class="qs">
+    <li><b>Growth lever:</b> pick one. Our suggestion: upsell and cross-sell (38% of volume, faster cycles, and the deals most often caught by re-approval).</li>
+    <li><b>Auto-approval trigger:</b> a proposal to test with Mia: every SKU pre-approved-eligible, discount within its pre-approved band, standard T&amp;Cs and MCCA signed, no open Blocker flags, SSP on every recurring line, and ACV under a threshold she sets.</li>
+    <li><b>ASC 606 depth:</b> SSP only, or also overage and true-up handling?</li>
+    <li><b>Deal volume per year</b> for the business case, and its source</li>
+    <li><b>Prototype technology</b> and who builds which screen</li>
+  </ol>
+  <a class="next" href="#glossary"><b>Next · Appendix</b>The short forms used on this page</a>
+</section>
+
+<section id="glossary">
+  <div class="sec-head">
+    <div class="eyebrow">Appendix · Short forms</div>
+    <h2>Every abbreviation on this page</h2>
+    <p class="muted">Meanings as defined in the participant brief.</p>
+  </div>
+  <dl class="gloss">
+    <div><dt>AE</dt><dd>Account Executive, the seller who owns the deal</dd></div>
+    <div><dt>ARR</dt><dd>Annual Recurring Revenue, yearly value of subscription contracts</dd></div>
+    <div><dt>ACV</dt><dd>Annual Contract Value, the yearly value of one contract</dd></div>
+    <div><dt>TCV</dt><dd>Total Contract Value across all contract years</dd></div>
+    <div><dt>BOM</dt><dd>Bill of Materials, the product lines on a quote</dd></div>
+    <div><dt>SKU</dt><dd>Stock-Keeping Unit, one sellable product item</dd></div>
+    <div><dt>ASC 606</dt><dd>US accounting standard for recognising revenue from customer contracts</dd></div>
+    <div><dt>SSP</dt><dd>Stand-Alone Selling Price, needed under ASC 606 to split a deal's price across products</dd></div>
+    <div><dt>MCCA</dt><dd>Master Cloud and Commerce Agreement, the standard contract terms</dd></div>
+    <div><dt>DMT</dt><dd>Deal Modelling Tool, offline phasing simulator used by FBS</dd></div>
+    <div><dt>AskQ2C</dt><dd>Internal policy Q&amp;A chatbot for Quote-to-Cash</dd></div>
+    <div><dt>BEP</dt><dd>Business Execution Partner, assigns CREs to renewals</dd></div>
+    <div><dt>CBP</dt><dd>Commercial Business Partner, the team a GCF Manager runs</dd></div>
+    <div><dt>OOO</dt><dd>Out of office</dd></div>
+    <div><dt>HITL</dt><dd>Human in the loop, the points where a person must decide</dd></div>
+    <div><dt>SPIFF</dt><dd>Special Performance Incentive for the Field Force, a sales bonus</dd></div>
+    <div><dt>CAC</dt><dd>Customer Acquisition Cost</dd></div>
+    <div><dt>CPQ</dt><dd>Configure, Price, Quote, the tool where quotes are built</dd></div>
+    <div><dt>CRM</dt><dd>Customer Relationship Management, holds accounts and opportunities</dd></div>
+    <div><dt>D365</dt><dd>Microsoft Dynamics 365, the platform both CRM and CPQ run on</dd></div>
+    <div><dt>CRE</dt><dd>Contract Renewal Executive, the seller who handles renewals</dd></div>
+    <div><dt>CRO</dt><dd>Chief Revenue Officer</dd></div>
+    <div><dt>CFO</dt><dd>Chief Financial Officer</dd></div>
+    <div><dt>MU CFO</dt><dd>Market Unit CFO, the finance head for a region or market</dd></div>
+    <div><dt>DoA</dt><dd>Delegation of Authority, rules for who may approve what, by deal size or risk</dd></div>
+    <div><dt>T&amp;Cs</dt><dd>Terms and Conditions of the contract</dd></div>
+    <div><dt>FBS</dt><dd>Field Business Support, the team that helps sellers with deal admin</dd></div>
+    <div><dt>DHI</dt><dd>Deal Health Index, policy flags raised on quotes as Blocker, Warning or Info</dd></div>
+    <div><dt>LEP</dt><dd>Lower Eligibility Price, the price floor a line can't go below without escalation</dd></div>
+    <div><dt>GCF</dt><dd>Global Commercial Finance, the function a GCF Manager runs for a market unit</dd></div>
+    <div><dt>KPI</dt><dd>Key Performance Indicator, the measures the case is judged on</dd></div>
+    <div><dt>FDE</dt><dd>Forward Deployed Engineer, the builder in your pod</dd></div>
+    <div><dt>FTE</dt><dd>Full-Time Equivalent, one person's working year</dd></div>
+    <div><dt>HMW</dt><dd>“How might we…”, the design-thinking way to frame a problem as an opportunity</dd></div>
+  </dl>
+</section>
+
+<footer>Prepared as sprint prep notes for the Nexlara case. KPI figures come from the participant brief; derived metrics come from the Appendix A synthetic data; calculator defaults are illustrative examples.</footer>
+</div>
+
+<script>
+(function(){
+  var fmt = new Intl.NumberFormat('en-GB',{maximumFractionDigits:0});
+  function val(id){ var n = parseFloat(document.getElementById(id).value); return isFinite(n) && n > 0 ? n : 0; }
+  function run(){
+    var d = val('deals'), r = val('rate'), l = val('loop');
+    var ae = d * (6.4 - 2.5), ap = d * (1.8 - 0.5) * l, hrs = ae + ap, days = hrs / 8;
+    document.getElementById('o-ae').textContent = fmt.format(ae) + 'h';
+    document.getElementById('o-ap').textContent = fmt.format(ap) + 'h';
+    document.getElementById('o-days').textContent = fmt.format(days);
+    document.getElementById('o-fte').textContent = (days / 210).toFixed(1);
+    document.getElementById('o-eur').textContent = '€' + fmt.format(hrs * r);
+    document.getElementById('o-fbs').textContent = '€' + fmt.format(d * (380 - 150));
+  }
+  ['deals','rate','loop'].forEach(function(id){ document.getElementById(id).addEventListener('input', run); });
+  run();
+})();
+</script>
