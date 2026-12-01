@@ -4,7 +4,7 @@
 **Status:** Approved design, not built
 **Extends:** `docs/superpowers/specs/2026-12-01-deal-assistant-design.md` (sections 4.4, 5.2) and `docs/agents/orchestrator.md` (sections 6, 9, 10)
 **Scope:** Harden Lars's Phase 1 chat (W1–W6) and define the intent catalogue and handoff contract for all eight agents. W7–W13 are catalogued, not built.
-**Build shape:** The build is Foundry-first (`CLAUDE.md`). The conversation layer is a standalone package, `prototype/backend/orchestrator/conversation/`. It talks to the workflow engine, the deal store, the model and the audit log only through small interfaces (`ports.py`), so it is unit-tested with fakes and the Phase 1 rewrite plugs it in (section 10).
+**Build shape:** The build is Foundry-first (`CLAUDE.md`). The conversation layer is a standalone package, `prototype/backend/app/orchestrator/conversation/`. It talks to the workflow engine, the deal store, the model and the audit log only through small interfaces (`ports.py`), so it is unit-tested with fakes and the Phase 1 rewrite plugs it in (section 10).
 
 ---
 
@@ -45,7 +45,7 @@ chat text ─▶ ChatService.handle(user, text, quote_id)
               └─ 6 WorkflowEngine (unchanged API)    W1–W6 now; W7–W13 rows marked "later"
 ```
 
-All files live in `prototype/backend/orchestrator/conversation/` (Python 3.11, standard library only).
+All files live in `prototype/backend/app/orchestrator/conversation/` (Python 3.11, standard library only).
 
 | Unit | File | Does | Depends on |
 |---|---|---|---|
@@ -65,10 +65,10 @@ All files live in `prototype/backend/orchestrator/conversation/` (Python 3.11, s
              "override_reason": null, "account": null },
   "confidence": 0.92,
   "is_question": false,
-  "source": "llm|keywords|prepass" }
+  "source": "llm|keywords|confirmed" }
 ```
 
-**Engine change.** `submit` gets a confirm gate like W2: `submit` returns a `confirm` card (kind `submit`) with a token; `confirm` on that run performs the routing. An `override_needed` card becomes a paused run in `awaiting_reason`, resumed by the reason. This closes orchestrator.md open question 3. GUI and chat use the same gate.
+**Submit is confirmed in chat, not in the engine.** The engine's `submit` stays as it is: it returns a `status` or `override_needed` card. In the GUI, the Submit click is the confirmation. In chat, `submit` is marked `confirm_in_chat` in the catalogue, so the bot always asks "Do you want me to submit Q-… now?" first, even when told plainly; the user's yes (or the yes on a `next_step` card) runs it. An intent the user said yes to has `source: "confirmed"` and is not asked again. This keeps the engine and GUI unchanged and closes orchestrator.md open question 3.
 
 **Agent-to-agent handoff is unchanged.** The orchestrator passes typed outputs between agents; agents never call each other (spec 4.4).
 
@@ -193,7 +193,7 @@ Applied in this order to each intent; the first that matches wins.
 | P3 | Persona not in `personas` | `refuse` + contact |
 | P4 | `phase` is not `1` | `later`: "That arrives in {phase}; for now, ask {contact}." (e.g. "Next 90 … the CRE") |
 | P5 | Quote not owned by the user | `refuse` (ownership guardrail, audited) |
-| P6 | `writes` and (`is_question` or confidence < 0.7) | `clarify`: "Do you want me to submit it now?" with Yes / No buttons |
+| P6 | `writes`, not yet `confirmed`, and (`is_question`, confidence < 0.7, or `confirm_in_chat`) | `clarify`: "Do you want me to submit it now?" with Yes / No buttons |
 | P7 | Required slot missing | `clarify` (`choose_deal`, `choose_fix`, or a question) |
 | P8 | Otherwise | `plan` |
 
@@ -244,27 +244,26 @@ Each line: `text`, optional starting `state`, `persona`, expected ordered `inten
 - Typed "yes" confirms only the single pending card; refused for another user and after 30 minutes.
 - "Yes" on a card that needs a reason asks for the reason.
 - Two unclear replies → contact named.
-- Submit from the GUI also stops at its new gate.
+- A plain "submit it" in chat still asks first; the yes runs it.
 - GUI and chat audit rows still match apart from `channel`.
 
-## 10. Integration contract for the Phase 1 rewrite
+## 10. Integration contract with the Foundry Phase 1 plan
 
-The Phase 1 plans in `docs/superpowers/plans/` are superseded (`CLAUDE.md`). The Foundry-first rewrite must provide these, so the package plugs in without changes:
+`docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md` wires the package in (its Tasks 9–13). It provides:
 
 | Need | Detail |
 |---|---|
 | `Engine` port | `precheck`, `propose_fix`, `submit`, `confirm`, `explain_rejection`, `assess`, `ask`, with the signatures in `ports.py` |
-| Submit gate | `submit` returns a `confirm` card (`kind: "submit"`, `run_id`, `token`) or an `override_needed` card; `confirm` on a submit run performs the routing. GUI and chat use the same gate |
-| `Deals` port | `quotes_for(user_id)` and `quote(quote_id)` from the deal store (Azure SQL) |
+| `Deals` port | `quotes_for(user_id)` and `quote(quote_id)` from `DealStore` (SQLite), with `sales_rep_id` added from `owner_of` |
 | `Model` port | `available` and `complete(system, prompt, max_tokens)` over the `LLM_DEPLOYMENT` model deployment; returns `None` on any failure |
 | `Audit` port | `record(...)` into the append-only audit log |
-| Schema | The `conversation_state` table (section 6.1) in the Azure SQL seed |
-| API | `POST /chat` calls `ConversationService.handle(user, persona, text, quote_id, attachments)`; the confirm route calls `ConversationService.after_confirm(user, run_id, result)` after every confirm, from either channel |
+| Schema | The `conversation_state` table (section 6.1), created by `ChatService` on start with `CREATE TABLE IF NOT EXISTS` |
+| API | `POST /api/chat` calls `ChatService.handle`, which calls `ConversationService.handle` and posts each card to the chat; `POST /api/workflows/confirm` calls `ChatService.after_confirm` after every confirm, from either channel |
 | Front end | Renders two new card types, `clarify` and `next_step`; each option button posts its `message` as a chat message |
-| Smoke test | `scripts/smoke_test.py` sends "can I submit this?" on `Q-2025-00033` and checks that no submit happened |
+| Smoke test | `prototype/backend/scripts/smoke_test.py` should send "can I submit this?" on `Q-2025-00033` and checks that no submit happened |
 | Foundry eval | The router evaluation reads `prototype/backend/tests/conversation/utterances.toml` |
 
-**Documents updated with this design:** `docs/agents/orchestrator.md` (sections 6, 9, 10 link here; open question 3 closed) and `docs/agents/renewal.md` (`handoff` uses the shared contract). The main design spec section 4.4 should link to section 5 here; it has uncommitted edits, so its owner adds the link.
+**Documents updated with this design:** `docs/agents/orchestrator.md` (sections 6, 9, 10 link here; open question 3 closed) and `docs/agents/renewal.md` (`handoff` uses the shared contract). The main design spec section 4.4 should link to section 5 here.
 
 ## 11. Out of scope
 

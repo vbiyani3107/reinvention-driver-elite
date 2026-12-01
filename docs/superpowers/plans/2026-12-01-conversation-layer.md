@@ -4,9 +4,9 @@
 
 **Goal:** A standalone Python package that turns a chat message into ordered intents, checks them with plain-code policy, and runs them through the workflow engine with typed confirms, a queue for multi-action messages, and a named contact when a person is needed.
 
-**Architecture:** Five small files in `prototype/backend/orchestrator/conversation/`. The package talks to the rest of the app only through four protocols in `ports.py` (Engine, Deals, Model, Audit), so every test uses fakes and the Foundry-first Phase 1 rewrite plugs it in (spec section 10). One TOML catalogue drives keywords, the model prompt, validation and the help text.
+**Architecture:** Five small files in `prototype/backend/app/orchestrator/conversation/`. The package talks to the rest of the app only through four protocols in `ports.py` (Engine, Deals, Model, Audit), so every test uses fakes and the Foundry-first Phase 1 rewrite plugs it in (spec section 10). One TOML catalogue drives keywords, the model prompt, validation and the help text.
 
-**Tech Stack:** Python 3.11 standard library only (`tomllib`, `sqlite3` in tests, `re`, `json`, `dataclasses`); pytest 8.3.4.
+**Tech Stack:** Python 3.11 standard library only (`tomllib`, `sqlite3` in tests, `re`, `json`, `dataclasses`); pytest 8.4.2.
 
 **Spec:** `docs/superpowers/specs/2026-12-01-conversation-layer-design.md`
 
@@ -14,7 +14,7 @@
 
 | Wave | Tasks (parallel within a wave) | Needs | Files each task owns |
 |---|---|---|---|
-| A | Task 1 · Task 7 | none | T1: pytest.ini, `orchestrator/` package skeleton, `ports.py`, `intents.toml`, `catalogue.py`, `tests/` fakes and conftest · T7: `docs/agents/orchestrator.md`, `docs/agents/renewal.md` |
+| A | Task 1 · Task 7 | none | T1: pytest.ini, `app/orchestrator/` package skeleton, `ports.py`, `intents.toml`, `catalogue.py`, `tests/` fakes and conftest · T7: `docs/agents/orchestrator.md`, `docs/agents/renewal.md` |
 | B | Task 2 · Task 3 | Task 1 | T2: `understand.py`, `test_understand.py` · T3: `policy.py`, `test_policy.py` |
 | C | Task 4 | Tasks 2 and 3 | `service.py`, `test_service.py` |
 | D | Task 5 · Task 6 | Task 4 | T5: `test_queue.py` (and `service.py` if a fix is needed) · T6: `utterances.toml`, `test_utterances.py` (and `intents.toml` keywords if needed) |
@@ -30,6 +30,8 @@ Seven tasks become four rounds. Run the full suite (`.venv/bin/pytest tests/conv
 - Each queued action stops at its own gate; a refusal or failure clears the queue and says what did not run.
 - Human handoff = name the contact team and the reason. No tickets.
 - `approve` is always refused: the DoA decision stays with a person.
+- In chat, submit always asks "Do you want me to submit … now?" first (`confirm_in_chat`). The engine and the GUI Submit button stay as they are.
+- Paths follow the Foundry plan: the package is `app.orchestrator.conversation` under `prototype/backend/app/`.
 - Plain-language copy. EUR amounts come from the engine's cards, never from this package.
 
 ## File structure
@@ -37,8 +39,9 @@ Seven tasks become four rounds. Run the full suite (`.venv/bin/pytest tests/conv
 ```
 prototype/backend/
   pytest.ini                              create if missing
-  orchestrator/__init__.py                create if missing (empty)
-  orchestrator/conversation/
+  app/__init__.py                         create if missing (empty)
+  app/orchestrator/__init__.py            create if missing (empty)
+  app/orchestrator/conversation/
     __init__.py                           empty
     ports.py                              Intent, Pending, State + Engine/Deals/Model/Audit protocols
     intents.toml                          the intent catalogue (spec section 4)
@@ -66,7 +69,7 @@ All commands run from `prototype/backend`.
 ### Task 1: Ports, catalogue and test fakes
 
 **Files:**
-- Create: `prototype/backend/pytest.ini` (only if missing), `prototype/backend/orchestrator/__init__.py` (only if missing), `prototype/backend/orchestrator/conversation/__init__.py`, `ports.py`, `intents.toml`, `catalogue.py`
+- Create: `prototype/backend/pytest.ini` (only if missing), `prototype/backend/app/orchestrator/__init__.py` (only if missing), `prototype/backend/app/orchestrator/conversation/__init__.py`, `ports.py`, `intents.toml`, `catalogue.py`
 - Create: `prototype/backend/tests/__init__.py`, `tests/conversation/__init__.py`, `tests/conversation/fakes.py`, `tests/conversation/conftest.py`, `tests/conversation/test_catalogue.py`
 
 **Interfaces:**
@@ -84,11 +87,11 @@ testpaths = tests
 pythonpath = .
 ```
 
-Create empty files: `prototype/backend/orchestrator/__init__.py` (if missing), `prototype/backend/orchestrator/conversation/__init__.py`, `prototype/backend/tests/__init__.py`, `prototype/backend/tests/conversation/__init__.py`.
+Create empty files: `prototype/backend/app/__init__.py` (if missing), `prototype/backend/app/orchestrator/__init__.py` (if missing), `prototype/backend/app/orchestrator/conversation/__init__.py`, `prototype/backend/tests/__init__.py`, `prototype/backend/tests/conversation/__init__.py`.
 
 Run:
 ```bash
-cd prototype/backend && python3.11 -m venv .venv && .venv/bin/pip install -q pytest==8.3.4
+cd prototype/backend && python3.11 -m venv .venv && .venv/bin/pip install -q pytest==8.4.2
 ```
 Expected: installs without errors. (If `.venv` already exists from the Phase 1 rewrite, just install pytest into it.)
 
@@ -190,9 +193,8 @@ class FakeEngine:
         if quote_id == HERO and not override_reason:
             return {"type": "override_needed", "quote_id": quote_id,
                     "text": "3 red items are open. Give a reason to submit anyway."}
-        run_id, token = self._new_run("submit", quote_id)
-        return {"type": "confirm", "kind": "submit", "run_id": run_id, "token": token, "quote_id": quote_id,
-                "items": [], "text": f"Submit {quote_id}?"}
+        return {"type": "status", "quote_id": quote_id, "outcome": "human",
+                "text": "Sent to Jonas Weber (First Approver).", "override_reason": override_reason}
 
     def confirm(self, user_id, run_id, token, texts, reason, channel):
         self.calls.append(("confirm", run_id, token, dict(texts or {}), reason))
@@ -201,8 +203,6 @@ class FakeEngine:
         run = self.runs[run_id]
         if run["token"] != token:
             raise PermissionError("This confirmation was refused.")
-        if run["kind"] == "submit":
-            return {"type": "status", "quote_id": run["quote_id"], "text": "Sent to Jonas Weber (First Approver)."}
         needed = [f["fix_id"] for f in FIXES if f["fix_id"] in run["fix_ids"] and (f["needs_text"] or f["needs_reason"])]
         if any(not (texts or {}).get(fix_id) for fix_id in needed):
             raise ValueError("A reason is needed for removing the AI unit.")
@@ -254,7 +254,7 @@ import sqlite3
 
 import pytest
 
-from orchestrator.conversation.catalogue import Catalogue
+from app.orchestrator.conversation.catalogue import Catalogue
 from tests.conversation.fakes import Clock, FakeAudit, FakeDeals, FakeEngine
 
 
@@ -286,8 +286,8 @@ def clock() -> Clock:
 @pytest.fixture
 def make_service(catalogue, deals, engine, audit, clock):
     """Build a ConversationService on an in-memory database. Pass model= for model mode, engine= for a fresh engine."""
-    from orchestrator.conversation.service import SCHEMA, ConversationService, StateStore
-    from orchestrator.conversation.understand import KeywordUnderstander, ModelUnderstander
+    from app.orchestrator.conversation.service import SCHEMA, ConversationService, StateStore
+    from app.orchestrator.conversation.understand import KeywordUnderstander, ModelUnderstander
 
     def make(model=None, engine_=None):
         conn = sqlite3.connect(":memory:")
@@ -312,8 +312,8 @@ from __future__ import annotations
 
 import pytest
 
-from orchestrator.conversation.catalogue import Catalogue, CatalogueError
-from orchestrator.conversation.ports import Intent, Pending
+from app.orchestrator.conversation.catalogue import Catalogue, CatalogueError
+from app.orchestrator.conversation.ports import Intent, Pending
 
 PHASE1 = {"precheck", "apply_fix", "submit", "explain_rejection", "offer", "ask"}
 LATER = {"renewal_watch", "renewal_prep", "decision_pack", "draft_rejection", "log_offline_approval",
@@ -376,7 +376,7 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'orchestrator.conversa
 
 - [ ] **Step 5: Write the ports**
 
-**`prototype/backend/orchestrator/conversation/ports.py`**
+**`prototype/backend/app/orchestrator/conversation/ports.py`**
 ```python
 """What the conversation layer needs from the rest of the app, and the shapes it passes around."""
 from __future__ import annotations
@@ -391,7 +391,7 @@ class Intent:
     slots: Dict[str, Any] = field(default_factory=dict)
     confidence: float = 1.0
     is_question: bool = False
-    source: str = "keywords"  # llm | keywords
+    source: str = "keywords"  # llm | keywords | confirmed (the user said yes to it)
 
     def to_dict(self) -> dict:
         return {"name": self.name, "slots": dict(self.slots), "confidence": self.confidence,
@@ -437,7 +437,7 @@ class State:
 
 
 class Engine(Protocol):
-    """The Phase 1 WorkflowEngine. Cards: confirm {run_id, token, quote_id, items}, override_needed, issues, status, text."""
+    """The Phase 1 WorkflowEngine. propose_fix → confirm {run_id, token, quote_id, items}; submit → status or override_needed."""
     def precheck(self, user_id: str, quote_id: str, channel: str) -> dict: ...
     def propose_fix(self, user_id: str, quote_id: str, fix_ids: List[str], channel: str) -> dict: ...
     def submit(self, user_id: str, quote_id: str, override_reason: Optional[str], channel: str) -> dict: ...
@@ -466,7 +466,7 @@ class Audit(Protocol):
 
 - [ ] **Step 6: Write the catalogue**
 
-**`prototype/backend/orchestrator/conversation/intents.toml`**
+**`prototype/backend/app/orchestrator/conversation/intents.toml`**
 ```toml
 # The intent catalogue (spec section 4). Rows are in keyword priority order:
 # the keyword understander takes the first row whose keywords match.
@@ -652,6 +652,7 @@ description = "Submit a quote for approval (asks for a reason if red issues are 
 personas = ["ae"]
 slots = { quote = "required", override_reason = "optional" }
 writes = true
+confirm_in_chat = true  # the engine's submit has no token gate; in the GUI the Submit click is the confirmation
 workflow = "W4"
 agents = ["configuration", "deal_checker", "routing"]
 contact = "the deal desk"
@@ -724,7 +725,7 @@ phase = "1"
 samples = ["what's the weather like?"]
 ```
 
-**`prototype/backend/orchestrator/conversation/catalogue.py`**
+**`prototype/backend/app/orchestrator/conversation/catalogue.py`**
 ```python
 """Intent catalogue: one TOML file says what the assistant understands, who may ask, and what runs."""
 from __future__ import annotations
@@ -764,6 +765,7 @@ class IntentDef:
     phase: str
     samples: Tuple[str, ...]
     keywords: Tuple[re.Pattern, ...]
+    confirm_in_chat: bool = False  # chat asks "Do you want me to … now?" before running it, even when told plainly
 
     def allows(self, persona: str) -> bool:
         return "any" in self.personas or persona in self.personas
@@ -798,7 +800,8 @@ class Catalogue:
                 slots=slots, writes=bool(d["writes"]), workflow=d.get("workflow", ""),
                 agents=tuple(d.get("agents", [])), contact=d.get("contact", raw["default_contact"]),
                 phase=d["phase"], samples=tuple(d.get("samples", [])),
-                keywords=tuple(re.compile(k, re.I) for k in d.get("keywords", []))))
+                keywords=tuple(re.compile(k, re.I) for k in d.get("keywords", [])),
+                confirm_in_chat=bool(d.get("confirm_in_chat", False))))
         return cls(rows, raw["default_contact"], raw["current_phase"])
 
     def names(self) -> List[str]:
@@ -842,7 +845,7 @@ Expected: 7 passed
 - [ ] **Step 8: Commit**
 
 ```bash
-git add prototype/backend/pytest.ini prototype/backend/orchestrator prototype/backend/tests
+git add prototype/backend/pytest.ini prototype/backend/app/orchestrator prototype/backend/tests
 git commit -m "feat(conversation): ports, intent catalogue and test fakes"
 ```
 
@@ -851,7 +854,7 @@ git commit -m "feat(conversation): ports, intent catalogue and test fakes"
 ### Task 2: Pre-pass and understanders
 
 **Files:**
-- Create: `prototype/backend/orchestrator/conversation/understand.py`
+- Create: `prototype/backend/app/orchestrator/conversation/understand.py`
 - Test: `prototype/backend/tests/conversation/test_understand.py`
 
 **Interfaces:**
@@ -866,7 +869,7 @@ from __future__ import annotations
 
 import json
 
-from orchestrator.conversation.understand import (
+from app.orchestrator.conversation.understand import (
     KeywordUnderstander, ModelUnderstander, control, is_question, resolve)
 from tests.conversation.fakes import HERO, HERO_V1, LARS, MUNICH, FakeModel
 
@@ -967,7 +970,7 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'orchestrator.conversa
 
 - [ ] **Step 3: Write the implementation**
 
-**`prototype/backend/orchestrator/conversation/understand.py`**
+**`prototype/backend/app/orchestrator/conversation/understand.py`**
 ```python
 """From message text to intents. The pre-pass is plain code; the model reads; keywords cover basic mode."""
 from __future__ import annotations
@@ -1171,7 +1174,7 @@ Expected: 10 passed
 - [ ] **Step 5: Commit**
 
 ```bash
-git add prototype/backend/orchestrator/conversation/understand.py prototype/backend/tests/conversation/test_understand.py
+git add prototype/backend/app/orchestrator/conversation/understand.py prototype/backend/tests/conversation/test_understand.py
 git commit -m "feat(conversation): pre-pass, keyword and model understanders"
 ```
 
@@ -1180,7 +1183,7 @@ git commit -m "feat(conversation): pre-pass, keyword and model understanders"
 ### Task 3: Policy
 
 **Files:**
-- Create: `prototype/backend/orchestrator/conversation/policy.py`
+- Create: `prototype/backend/app/orchestrator/conversation/policy.py`
 - Test: `prototype/backend/tests/conversation/test_policy.py`
 
 **Interfaces:**
@@ -1195,8 +1198,8 @@ from __future__ import annotations
 
 import pytest
 
-from orchestrator.conversation.policy import Policy
-from orchestrator.conversation.ports import Intent
+from app.orchestrator.conversation.policy import Policy
+from app.orchestrator.conversation.ports import Intent
 from tests.conversation.fakes import HERO, LARS, OTHER
 
 
@@ -1232,7 +1235,9 @@ def test_writes_asked_as_questions_or_unsure_are_clarified(policy):
 
 def test_missing_quote_and_plain_plan(policy):
     assert kind(policy, "precheck") == "choose_deal"
-    assert kind(policy, "submit", slots={"quote": HERO}) == "plan"
+    assert kind(policy, "submit", slots={"quote": HERO}) == "clarify"  # chat always asks before submitting
+    assert kind(policy, "submit", slots={"quote": HERO}, source="confirmed") == "plan"
+    assert kind(policy, "apply_fix", slots={"quote": HERO}) == "plan"
     assert kind(policy, "ask") == "plan"
     assert kind(policy, "help", persona="approver") == "plan"
 ```
@@ -1244,7 +1249,7 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'orchestrator.conversa
 
 - [ ] **Step 3: Write the implementation**
 
-**`prototype/backend/orchestrator/conversation/policy.py`**
+**`prototype/backend/app/orchestrator/conversation/policy.py`**
 ```python
 """Policy: plain-code checks on each intent before anything runs (spec section 7). First match wins."""
 from __future__ import annotations
@@ -1287,7 +1292,8 @@ class Policy:
                 return Decision("not_found", f"I couldn't find {quote}.")
             if record.get("sales_rep_id") != user_id:
                 return Decision("refuse", f"{quote} belongs to another seller, so I can't act on it.")
-        if row.writes and (intent.is_question or intent.confidence < CONFIDENCE_FLOOR):  # P6
+        unsure = intent.is_question or intent.confidence < CONFIDENCE_FLOOR or row.confirm_in_chat
+        if row.writes and intent.source != "confirmed" and unsure:  # P6
             return Decision("clarify", f"Do you want me to {row.label} {quote or 'it'} now?")
         if "quote" in row.required() and not quote:  # P7 (other missing slots are asked by the dispatcher)
             return Decision("choose_deal")
@@ -1304,7 +1310,7 @@ Expected: 4 passed
 - [ ] **Step 5: Commit**
 
 ```bash
-git add prototype/backend/orchestrator/conversation/policy.py prototype/backend/tests/conversation/test_policy.py
+git add prototype/backend/app/orchestrator/conversation/policy.py prototype/backend/tests/conversation/test_policy.py
 git commit -m "feat(conversation): policy rules P2-P8"
 ```
 
@@ -1313,12 +1319,12 @@ git commit -m "feat(conversation): policy rules P2-P8"
 ### Task 4: Service: state, single actions and typed confirms
 
 **Files:**
-- Create: `prototype/backend/orchestrator/conversation/service.py`
+- Create: `prototype/backend/app/orchestrator/conversation/service.py`
 - Test: `prototype/backend/tests/conversation/test_service.py`
 
 **Interfaces:**
 - Consumes: everything above.
-- Produces: `SCHEMA` (the `conversation_state` DDL, SQLite flavour; the Azure SQL seed uses the same columns with `NVARCHAR(MAX)`); `StateStore(conn, now).load(user_id) -> State`, `.save(state)`; `ConversationService(*, engine, deals, audit, states, catalogue, understander, now=utcnow, user_errors=(ValueError, PermissionError, KeyError), ttl=timedelta(minutes=30))` with `.handle(user_id, persona, text, quote_id=None, attachments=None) -> list[dict]`, `.after_confirm(user_id, run_id, result) -> list[dict]`, `.preview(user_id, persona, text, quote_id=None) -> (list[Intent], Decision | None)`. New card types: `clarify` and `next_step`, each `{type, text, options: [{label, message}]}`; `choose_deal` options carry `message`.
+- Produces: `SCHEMA` (the `conversation_state` DDL, `CREATE TABLE IF NOT EXISTS`, run by the Foundry plan's ChatService on start); `StateStore(conn, now).load(user_id) -> State`, `.save(state)`; `ConversationService(*, engine, deals, audit, states, catalogue, understander, now=utcnow, user_errors=(ValueError, PermissionError, KeyError), ttl=timedelta(minutes=30))` with `.handle(user_id, persona, text, quote_id=None, attachments=None) -> list[dict]`, `.after_confirm(user_id, run_id, result) -> list[dict]`, `.preview(user_id, persona, text, quote_id=None) -> (list[Intent], Decision | None)`. New card types: `clarify` and `next_step`, each `{type, text, options: [{label, message}]}`; `choose_deal` options carry `message`.
 
 This task writes the whole service, including the queue code that Task 5 tests.
 
@@ -1330,8 +1336,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from orchestrator.conversation.ports import Intent, Pending, State
-from orchestrator.conversation.service import SCHEMA, StateStore
+from app.orchestrator.conversation.ports import Intent, Pending, State
+from app.orchestrator.conversation.service import SCHEMA, StateStore
 from tests.conversation.fakes import HERO, LARS, MUNICH, OTHER, WORKING
 
 
@@ -1379,10 +1385,15 @@ def test_question_about_submitting_asks_first(service, engine):
     assert engine.writes == []
     [override] = service.handle(LARS, "ae", "yes")
     assert override["type"] == "override_needed"
-    [gate] = service.handle(LARS, "ae", "the customer signs Friday")
-    assert gate["type"] == "confirm" and engine.calls[-1] == ("submit", HERO, "the customer signs Friday")
+    [status] = service.handle(LARS, "ae", "the customer signs Friday")
+    assert status["type"] == "status" and engine.calls[-1] == ("submit", HERO, "the customer signs Friday")
+
+
+def test_plain_submit_still_asks_first(service, engine):
+    [card] = service.handle(LARS, "ae", "submit it", MUNICH)
+    assert card["type"] == "clarify" and engine.writes == []
     [status] = service.handle(LARS, "ae", "yes")
-    assert status["type"] == "status"
+    assert status["type"] == "status" and engine.calls[-1] == ("submit", MUNICH, None)
 
 
 def test_confirmation_expires_after_30_minutes(service, engine, clock):
@@ -1437,7 +1448,7 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'orchestrator.conversa
 
 - [ ] **Step 3: Write the implementation**
 
-**`prototype/backend/orchestrator/conversation/service.py`**
+**`prototype/backend/app/orchestrator/conversation/service.py`**
 ```python
 """Chat front door: message → intents → policy → workflow, with typed confirms and a queue of actions."""
 from __future__ import annotations
@@ -1453,7 +1464,7 @@ from .understand import resolve, control
 
 CHANNEL = "chat"
 
-SCHEMA = """CREATE TABLE conversation_state (
+SCHEMA = """CREATE TABLE IF NOT EXISTS conversation_state (
   user_id TEXT PRIMARY KEY, current_quote TEXT, pending TEXT, queue TEXT,
   clarify_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)"""
 
@@ -1472,7 +1483,7 @@ def yes_no(kind: str, text: str) -> dict:
 
 
 class StateStore:
-    """One row per user (spec 6.1). Plain SQL with ? parameters, so it runs on SQLite and Azure SQL."""
+    """One row per user (spec 6.1), in the app's SQLite database."""
 
     def __init__(self, conn, now: Callable[[], datetime] = utcnow):
         self.conn, self.now = conn, now
@@ -1609,7 +1620,7 @@ class ConversationService:
                         reason=decision.text)
             return [text_card(decision.text, contact=decision.contact)] + self._drop_queue(state)
         if decision.kind == "clarify":
-            sure = Intent(intent.name, dict(intent.slots), 1.0, False, intent.source)
+            sure = Intent(intent.name, dict(intent.slots), 1.0, False, "confirmed")
             state.pending = self._pending("clarify", quote_id=quote, intent=sure)
             self._audit(state, "clarified", quote_id=quote, output={"intent": intent.name},
                         reason="write asked as a question or low confidence")
@@ -1671,7 +1682,7 @@ class ConversationService:
         queued = state.queue.pop(0)
         if not queued.slots.get("quote") and state.current_quote:
             queued.slots["quote"] = state.current_quote
-        sure = Intent(queued.name, queued.slots, 1.0, False, queued.source)
+        sure = Intent(queued.name, queued.slots, 1.0, False, "confirmed")
         state.pending = self._pending("next_step", quote_id=sure.slots.get("quote"), intent=sure)
         label = self.catalogue.get(sure.name).label
         return [yes_no("next_step", f"Next: {label} {sure.slots.get('quote') or 'it'}?")]
@@ -1778,12 +1789,12 @@ class ConversationService:
 - [ ] **Step 4: Run the tests and see them pass**
 
 Run: `.venv/bin/pytest tests/conversation/test_service.py -v`
-Expected: 12 passed
+Expected: 13 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add prototype/backend/orchestrator/conversation/service.py prototype/backend/tests/conversation/test_service.py
+git add prototype/backend/app/orchestrator/conversation/service.py prototype/backend/tests/conversation/test_service.py
 git commit -m "feat(conversation): service with typed confirms, reasons, choose deal and refusals"
 ```
 
@@ -1793,7 +1804,7 @@ git commit -m "feat(conversation): service with typed confirms, reasons, choose 
 
 **Files:**
 - Test: `prototype/backend/tests/conversation/test_queue.py`
-- Modify: `prototype/backend/orchestrator/conversation/service.py` only if a test fails
+- Modify: `prototype/backend/app/orchestrator/conversation/service.py` only if a test fails
 
 **Interfaces:**
 - Consumes: `ConversationService.handle`, `.after_confirm` (Task 4), `ModelUnderstander` (Task 2), `FakeModel`.
@@ -1817,11 +1828,9 @@ def test_fix_then_submit_runs_in_order_with_a_gate_each(service, engine):
     assert done["quote_id"] == WORKING and nxt == {
         "type": "next_step", "text": f"Next: submit {WORKING}?",
         "options": [{"label": "Yes", "message": "yes"}, {"label": "No", "message": "no"}]}
-    [submit_gate] = service.handle(LARS, "ae", "yes")
-    assert submit_gate["type"] == "confirm" and engine.calls[-1] == ("submit", WORKING, None)
-    [status] = service.handle(LARS, "ae", "yes")
-    assert status["type"] == "status"
-    assert [c[0] for c in engine.calls] == ["assess", "propose_fix", "confirm", "submit", "confirm"]
+    [status] = service.handle(LARS, "ae", "yes")  # the next-step "yes" is the confirmation for submit
+    assert status["type"] == "status" and engine.calls[-1] == ("submit", WORKING, None)
+    assert [c[0] for c in engine.calls] == ["assess", "propose_fix", "confirm", "submit"]
 
 
 def test_button_confirm_advances_the_queue(service, engine):
@@ -1880,12 +1889,12 @@ Expected: 7 passed. The queue code is already in Task 4's `service.py`. If a tes
 - [ ] **Step 3: Run the whole package**
 
 Run: `.venv/bin/pytest tests/conversation -v`
-Expected: all passed (40 tests)
+Expected: all passed (41 tests)
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add prototype/backend/tests/conversation/test_queue.py prototype/backend/orchestrator/conversation/service.py
+git add prototype/backend/tests/conversation/test_queue.py prototype/backend/app/orchestrator/conversation/service.py
 git commit -m "test(conversation): queue, button confirms, unclear twice, no tokens to the model"
 ```
 
@@ -1922,9 +1931,9 @@ case = [
   { group = "happy", text = "remove the AI unit, the customer declined it", quote_id = "Q-2025-00033", intents = ["apply_fix"], result = "plan" },
   { group = "happy", text = "fix everything", quote_id = "Q-2025-00033", intents = ["apply_fix"], result = "plan" },
   { group = "happy", text = "raise the price to the floor", quote_id = "Q-2025-00033", intents = ["apply_fix"], result = "plan" },
-  { group = "happy", text = "submit it", quote_id = "Q-2025-00033", intents = ["submit"], result = "plan" },
-  { group = "happy", text = "submit it anyway because the customer signs Friday", quote_id = "Q-2025-00033", intents = ["submit"], result = "plan" },
-  { group = "happy", text = "submit Q-2025-00033", intents = ["submit"], result = "plan" },
+  { group = "happy", text = "submit it", quote_id = "Q-2025-00033", intents = ["submit"], result = "clarify" },
+  { group = "happy", text = "submit it anyway because the customer signs Friday", quote_id = "Q-2025-00033", intents = ["submit"], result = "clarify" },
+  { group = "happy", text = "submit Q-2025-00033", intents = ["submit"], result = "clarify" },
   { group = "happy", text = "why was v1 rejected?", quote_id = "Q-2025-00033", intents = ["explain_rejection"], result = "plan" },
   { group = "happy", text = "why did Q-2025-00031 get rejected", intents = ["explain_rejection"], result = "plan" },
   { group = "happy", text = "explain the rejection", quote_id = "Q-2025-00031", intents = ["explain_rejection"], result = "plan" },
@@ -2002,7 +2011,7 @@ from pathlib import Path
 
 import pytest
 
-from orchestrator.conversation.understand import control
+from app.orchestrator.conversation.understand import control
 from tests.conversation.fakes import LARS, FakeEngine
 
 with open(Path(__file__).with_name("utterances.toml"), "rb") as f:
@@ -2047,7 +2056,7 @@ Expected: all passed
 - [ ] **Step 5: Commit**
 
 ```bash
-git add prototype/backend/tests/conversation/utterances.toml prototype/backend/tests/conversation/test_utterances.py prototype/backend/orchestrator/conversation/intents.toml
+git add prototype/backend/tests/conversation/utterances.toml prototype/backend/tests/conversation/test_utterances.py prototype/backend/app/orchestrator/conversation/intents.toml
 git commit -m "test(conversation): router message set, hard gate and keyword accuracy"
 ```
 
@@ -2064,7 +2073,7 @@ git commit -m "test(conversation): router message set, hard gate and keyword acc
 In section 6, replace the paragraph that starts `**Intent router.**` with:
 
 ```markdown
-**Intent router.** Designed in `docs/superpowers/specs/2026-12-01-conversation-layer-design.md` and built as `prototype/backend/orchestrator/conversation/`: a plain-code pre-pass (confirm and cancel words, which quote), a model understander checked against the intent catalogue (`intents.toml`) with a keyword fallback, plain-code policy (approve always refused, persona, phase, ownership, a write asked as a question is clarified), and a queue for messages with several actions. A write always ends at a confirm gate; a typed "yes" confirms only the single pending card.
+**Intent router.** Designed in `docs/superpowers/specs/2026-12-01-conversation-layer-design.md` and built as `prototype/backend/app/orchestrator/conversation/`: a plain-code pre-pass (confirm and cancel words, which quote), a model understander checked against the intent catalogue (`intents.toml`) with a keyword fallback, plain-code policy (approve always refused, persona, phase, ownership, a write asked as a question is clarified), and a queue for messages with several actions. A write always ends at a confirm gate; a typed "yes" confirms only the single pending card.
 ```
 
 In section 9, replace the row `| Intent unclear / no quote | One clarifying question or `choose_deal` card |` with:
@@ -2082,7 +2091,7 @@ In section 10, replace the row that starts `| Router |` with:
 In section 12, replace open question 3 with:
 
 ```markdown
-3. ~~Should `resume` also handle the W4 override reason?~~ Closed: W4 is a paused run with its own confirm gate (conversation spec section 3).
+3. ~~Should `resume` also handle the W4 override reason?~~ Closed: the engine's submit is unchanged; in chat the bot always asks before submitting, and in the GUI the Submit click is the confirmation (conversation spec section 3).
 ```
 
 - [ ] **Step 2: Update `docs/agents/renewal.md`**
@@ -2108,12 +2117,12 @@ git commit -m "docs(agents): point orchestrator and renewal at the conversation 
 
 ---
 
-## What the Phase 1 rewrite must add (not in this plan)
+## How it is wired in (not in this plan)
 
-From spec section 10:
-- `Engine`, `Deals`, `Model` and `Audit` adapters over the real engine, Azure SQL deal store, `LLM_DEPLOYMENT` and the audit log.
-- `submit` with its own confirm gate.
-- The `conversation_state` table in the seed.
-- `POST /chat` → `handle`, and confirm → `after_confirm`.
-- The `clarify` and `next_step` cards in the front end.
-- A smoke-test check that "can I submit this?" submits nothing.
+`docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md` does the wiring:
+- **Task 9** adds the adapters and a thin `ChatService` over this package.
+- **Task 10** builds that ChatService and calls `after_confirm` from the confirm route.
+- **Task 11** walks the demo path, including the chat confirm before submit.
+- **Tasks 12 and 13** render the `clarify` and `next_step` cards.
+
+Build this plan first: Foundry Task 9 imports `app.orchestrator.conversation`.

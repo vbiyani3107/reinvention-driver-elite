@@ -8,11 +8,13 @@
 - `invoke()` always returns the structured result from the fallback stand-ins (the rules), so no number ever comes from a model.
 - `explain()` asks the Foundry agent that owns those rules (`nexlara-configuration`, `nexlara-deal-checker`, `nexlara-routing`, `nexlara-capture`) to word the result. The app checks the reply and falls back to template text if Foundry can't answer.
 
-An intent router (the Azure OpenAI deployment, keyword fallback) turns chat text into workflow calls. A React (Vite) front end, built into the same image, renders the same cards in the GUI and the chat. Bicep and `azd` create one Container App, a registry, a managed identity and logs, and give the identity two roles on the existing Foundry resource.
+The conversation layer (`app/orchestrator/conversation/`, its own plan: `2026-12-01-conversation-layer.md`) turns chat text into workflow calls: the Azure OpenAI deployment reads the message, keywords cover basic mode, and plain-code policy decides what may run. A React (Vite) front end, built into the same image, renders the same cards in the GUI and the chat. Bicep and `azd` create one Container App, a registry, a managed identity and logs, and give the identity two roles on the existing Foundry resource.
 
 **Tech Stack:** Python 3.11, FastAPI 0.128.8, SQLite (stdlib), openpyxl 3.1.5, pytest 8.4.2, azure-identity 1.26.0, azure-ai-projects 2.4.0, openai 2.48.0; React 18.3.1, Vite 5.4.11, Vitest 2.1.8; Bicep, Azure Developer CLI, Azure Container Apps, Microsoft Foundry Agent Service.
 
 **Spec:** `docs/superpowers/specs/2026-12-01-deal-assistant-design.md` (supersedes `2026-12-01-deal-assistant-phase1.md`, the local plan).
+
+**Depends on:** `docs/superpowers/plans/2026-12-01-conversation-layer.md` must be built before Task 9, which imports its package (`app/orchestrator/conversation/`). It needs nothing from this plan, so it can be built any time before Task 9.
 
 ## Global Constraints
 
@@ -77,7 +79,8 @@ prototype/
       agents_fallback/               fixes.py, configuration.py, deal_checker.py, routing.py, capture.py, explainer.py
       gateway/base.py, fallback.py, foundry.py
       mocks/m365.py                  Directory: people, OOO, mailbox
-      orchestrator/events.py, workflows.py, router.py, ask.py, chat.py
+      orchestrator/events.py, workflows.py, ask.py, chat.py
+      orchestrator/conversation/      built by docs/superpowers/plans/2026-12-01-conversation-layer.md
     scripts/
       make_sample_offers.py, replay.py, deploy_agents.py, smoke_test.py
     tests/                           one file per task (see each task)
@@ -360,7 +363,7 @@ CSV_TABLES = [
     "opportunity_pipeline", "quote_header", "bom_line_items", "dhi_flags",
     "approval_events", "renewal_risk_signals", "sku_catalogue", "kpi_benchmarks",
 ]
-APP_TABLES = ["audit_log", "workflow_runs", "tasks", "chat_messages", "ooo"]
+APP_TABLES = ["audit_log", "workflow_runs", "tasks", "chat_messages", "ooo", "conversation_state"]
 
 # Columns the app adds to the historical tables. Historical rows leave them empty.
 EXTRA_COLUMNS: Dict[str, List[str]] = {
@@ -385,6 +388,10 @@ CREATE TABLE chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, role TEXT, text TEXT,
   card TEXT, created_at TEXT);
 CREATE TABLE ooo (person_id TEXT PRIMARY KEY, until TEXT);
+-- Chat memory per user (conversation layer spec 6.1); dropped by the demo reset like the other app tables.
+CREATE TABLE conversation_state (
+  user_id TEXT PRIMARY KEY, current_quote TEXT, pending TEXT, queue TEXT,
+  clarify_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
 """
 
 
@@ -3184,19 +3191,22 @@ git commit -m "feat(prototype): workflow engine W1-W5 with confirm gates, routin
 
 ---
 
-### Task 9: Intent router, read-only Ask (W6) and ChatService
+### Task 9: Chat: wire in the conversation layer, plus read-only Ask (W6)
+
+The chat's understanding (intent catalogue, typed yes, multi-action queue, policy) is the conversation package built by `docs/superpowers/plans/2026-12-01-conversation-layer.md` (spec `docs/superpowers/specs/2026-12-01-conversation-layer-design.md`). **Build that plan before this task.** This task only adds the adapters and a thin `ChatService` that posts the package's cards to the chat.
 
 **Files:**
-- Create: `prototype/backend/app/orchestrator/router.py`, `prototype/backend/app/orchestrator/ask.py`, `prototype/backend/app/orchestrator/chat.py`
+- Create: `prototype/backend/app/orchestrator/ask.py`, `prototype/backend/app/orchestrator/chat.py`
 - Modify: `prototype/backend/tests/conftest.py` (add `chat` fixture)
 - Test: `prototype/backend/tests/test_router_chat.py`
 
 **Interfaces:**
-- Consumes: `WorkflowEngine`, `EventBus`, `DealStore`, `LLMClient`.
+- Consumes: `WorkflowEngine`, `EventBus`, `DealStore`, `LLMClient`, `Audit`; from the conversation package: `Catalogue`, `ConversationService`, `StateStore`, `SCHEMA`, `KeywordUnderstander`, `ModelUnderstander`.
 - Produces:
-  - `keyword_route(text) -> dict` and `IntentRouter(llm).route(text) -> dict` with keys `workflow` (one of `precheck, apply_fix, submit, explain_rejection, offer, ask`), `quote_ref`, `version`, `fix_kinds` (subset of `R3, R4, R5, R7, R10, R11, remove, all`), `override_reason` and `source` (`"llm"`/`"keywords"`).
   - `Asker(store, llm).answer(user_id, question) -> str`. It is read-only: it receives facts and returns text.
-  - `ChatService(engine, store, router, bus, asker).handle(user_id, text, quote_id=None) -> list[message]`. It returns the new messages: the user's, any nudges, and the assistant's reply with its card. Extra card types: `choose_fix {quote_id, text, options:[{fix_id, summary}]}` and `choose_deal {text, options:[{quote_id, label}]}`.
+  - `EngineAdapter(engine, asker)` and `DealsAdapter(store)`: the package's `Engine` and `Deals` ports. `LLMClient` and `Audit` already fit the `Model` and `Audit` ports.
+  - `ChatService(conn, engine, store, bus, asker, llm, audit)` with `.handle(user_id, text, quote_id=None, persona="ae", attachments=None) -> list[message]` (the new messages: the user's, any nudges, then one assistant message per card) and `.after_confirm(user_id, run_id, result) -> None` (posts the next queued step, if any). It creates the `conversation_state` table on start.
+  - Extra card types: `choose_fix {quote_id, text, options:[{fix_id, summary}]}`, `choose_deal {text, options:[{quote_id, label, message}]}`, `clarify` and `next_step` (`{text, options:[{label, message}]}`). In chat, a submit always gets a `clarify` card first ("Do you want me to submit … now?"); the user's yes runs it.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -3204,161 +3214,81 @@ Append to **`prototype/backend/tests/conftest.py`**:
 ```python
 from app.orchestrator.ask import Asker
 from app.orchestrator.chat import ChatService
-from app.orchestrator.router import IntentRouter
 
 
 @pytest.fixture
-def chat(engine, store, bus, llm) -> ChatService:
-    return ChatService(engine, store, IntentRouter(llm), bus, Asker(store, llm))
+def chat(engine, store, bus, llm, audit) -> ChatService:
+    return ChatService(store.conn, engine, store, bus, Asker(store, llm), llm, audit)
 ```
 
 **`prototype/backend/tests/test_router_chat.py`**
 ```python
 from __future__ import annotations
 
-from app.orchestrator.router import IntentRouter, keyword_route
-
 LARS, HERO = "AE-009", "Q-2025-00033"
 
 
-def test_keyword_routes():
-    assert keyword_route("Will Q-2025-00033 pass?")["workflow"] == "precheck"
-    assert keyword_route("Will Q-2025-00033 pass?")["quote_ref"] == "Q-2025-00033"
-    r = keyword_route("fix the phasing, swap the sunset SKU and remove the AI unit")
-    assert r["workflow"] == "apply_fix" and set(r["fix_kinds"]) == {"R3", "R7", "remove"}
-    assert keyword_route("why was v1 rejected?")["version"] == 1
-    s = keyword_route("submit it anyway because the customer signs Friday")
-    assert s["workflow"] == "submit" and s["override_reason"] == "the customer signs Friday"
-    assert keyword_route("which of my deals are stuck?")["workflow"] == "ask"
-    assert keyword_route("call me")["fix_kinds"] == []
-
-
-class FakeLLM:
-    available = True
-
-    def __init__(self, reply):
-        self.reply = reply
-
-    def complete(self, system, prompt, max_tokens=500):
-        return self.reply
-
-
-def test_llm_route_validated_and_falls_back():
-    good = IntentRouter(FakeLLM('{"workflow": "submit", "quote_ref": null, "version": null, "fix_kinds": ["hack"], "override_reason": null}'))
-    r = good.route("send it")
-    assert r["workflow"] == "submit" and r["fix_kinds"] == [] and r["source"] == "llm"
-    bad = IntentRouter(FakeLLM('{"workflow": "delete_everything"}'))
-    assert bad.route("will this pass?")["source"] == "keywords"
-    broken = IntentRouter(FakeLLM("not json"))
-    assert broken.route("will this pass?")["workflow"] == "precheck"
+def card(messages):
+    return messages[-1]["card"]
 
 
 def test_chat_demo_flow_in_basic_mode(chat):
     msgs = chat.handle(LARS, "will this pass?", HERO)
-    assert msgs[0]["role"] == "user" and msgs[-1]["card"]["type"] == "issues"
+    assert msgs[0]["role"] == "user" and card(msgs)["type"] == "issues"
 
-    confirm = chat.handle(LARS, "fix the phasing, swap the sunset SKU and remove the AI unit", HERO)[-1]["card"]
+    confirm = card(chat.handle(LARS, "fix the phasing, swap the sunset SKU and remove the AI unit", HERO))
     assert confirm["type"] == "confirm" and {i["fix_id"] for i in confirm["items"]} == {"R3:quote", "R7:BOM-00143", "R5:BOM-00142"}
+    assert chat.handle(LARS, "yes")[-1]["text"] == "What reason should I record for this change?"
+    fixed = card(chat.handle(LARS, "Customer doesn't need AI capacity in year 1"))
+    assert fixed["type"] == "issues" and fixed["status"] == "Needs approval"
+
+    assert card(chat.handle(LARS, "submit it"))["type"] == "clarify"
+    status = card(chat.handle(LARS, "yes"))
+    assert status["type"] == "status" and status["outcome"] == "human"
 
     rejection = chat.handle(LARS, "why was v2 rejected?", "Q-2025-00028")[-1]
     assert "PHASING_NONCOMPLIANT" in rejection["text"]
 
 
+def test_question_never_submits(chat, store):
+    assert card(chat.handle(LARS, "can I submit this?", HERO))["type"] == "clarify"
+    assert store.quote(HERO)["quote_status"] == "Rejected"
+
+
 def test_chat_resolves_account_and_asks_which_deal(chat):
-    card = chat.handle(LARS, "check van der berg", None)[-1]["card"]
-    assert card["quote_id"] == "Q-2025-00009"  # latest version for the account
-    choose = chat.handle(LARS, "will it pass?", None)[-1]["card"]
-    assert choose["type"] == "choose_deal" and choose["options"]
+    assert card(chat.handle(LARS, "check van der berg", None))["quote_id"] == "Q-2025-00009"  # latest version
+    choose = card(chat.handle(LARS, "will it pass?", "Q-2025-00009"))
+    assert choose["type"] == "issues"
+    fresh = card(chat.handle("AE-005", "will it pass?", None))
+    assert fresh["type"] == "choose_deal" and fresh["options"] and all(o["message"] for o in fresh["options"])
 
 
-def test_chat_errors_become_messages(chat):
+def test_other_sellers_quote_is_refused(chat):
     reply = chat.handle(LARS, "will Q-2025-00001 pass?", None)[-1]
-    assert "can only act on their own quotes" in reply["text"]
+    assert "belongs to another seller" in reply["text"]
+
+
+def test_button_confirm_offers_the_next_queued_step(chat, engine):
+    confirm = card(chat.handle(LARS, "fix the phasing then submit it", HERO))
+    assert confirm["type"] == "confirm"
+    result = engine.confirm(LARS, confirm["run_id"], confirm["token"], channel="gui")
+    chat.after_confirm(LARS, confirm["run_id"], result)
+    assert card(chat.bus.messages(LARS))["type"] == "next_step"
 
 
 def test_ask_is_read_only_basic(chat, store):
-    before = store.conn.total_changes
+    statuses = lambda: [q["quote_status"] for q in store.quotes_for(LARS)]
+    before = statuses()
     reply = chat.handle(LARS, "list my deals", None)[-1]
-    assert "Van der Berg Holdings" in reply["text"]
-    assert store.conn.total_changes - before == 2  # only the two chat messages were written
+    assert "Van der Berg Holdings" in reply["text"] and statuses() == before
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `cd prototype/backend && .venv/bin/pytest tests/test_router_chat.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'app.orchestrator.router'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'app.orchestrator.ask'`
 
 - [ ] **Step 3: Write the implementation**
-
-**`prototype/backend/app/orchestrator/router.py`**
-```python
-"""Intent router: chat text → which workflow. The LLM picks; keywords catch anything it can't."""
-from __future__ import annotations
-
-import json
-import re
-
-WORKFLOWS = ("precheck", "apply_fix", "submit", "explain_rejection", "offer", "ask")
-FIX_KINDS = ("R3", "R4", "R5", "R7", "R10", "R11", "remove", "all")
-FIX_PATTERNS = [
-    (r"rephas|phasing|year ?1", "R3"), (r"sunset|swap|successor|deprecat", "R7"), (r"\blep\b|floor|price", "R4"),
-    (r"\bssp\b", "R5"), (r"\bremove\b|ai unit", "remove"), (r"justif", "R10"), (r"mitigat", "R11"),
-    (r"\b(everything|all)\b", "all"),
-]
-QUOTE_RE = re.compile(r"\bQ-\d{4}-[A-Z0-9]+\b", re.I)
-VERSION_RE = re.compile(r"\bv(\d+)\b", re.I)
-
-ROUTER_SYSTEM = """You route a seller's message to one workflow. Reply with JSON only, no prose:
-{"workflow": one of ["precheck","apply_fix","submit","explain_rejection","offer","ask"],
- "quote_ref": a quote id such as "Q-2025-00033" or null,
- "version": an integer quote version or null,
- "fix_kinds": a list drawn from ["R3","R4","R5","R7","R10","R11","remove","all"],
- "override_reason": the seller's reason for submitting with open issues, or null}
-R3 = phasing or year 1, R4 = price below the floor, R5 = missing SSP, R7 = sunset or deprecated product swap,
-R10 = discount justification, R11 = flag mitigation, remove = remove a line such as the AI unit, all = every fix.
-Use "ask" for questions that don't change anything."""
-
-
-def keyword_route(text: str) -> dict:
-    t = text.lower()
-    quote, version = QUOTE_RE.search(text), VERSION_RE.search(t)
-    out = {"quote_ref": quote.group(0).upper() if quote else None, "version": int(version.group(1)) if version else None,
-           "fix_kinds": [], "override_reason": None, "source": "keywords"}
-    if re.search(r"\bwhy\b.*\breject", t):
-        out["workflow"] = "explain_rejection"
-    elif re.search(r"\bsubmit\b", t):
-        out["workflow"] = "submit"
-        because = re.search(r"\bbecause\b\s+(.+)", text, re.I)
-        out["override_reason"] = because.group(1).strip() if because else None
-    elif re.search(r"\b(fix|rephase|swap|remove|raise)\b", t):
-        out["workflow"] = "apply_fix"
-        out["fix_kinds"] = [kind for pattern, kind in FIX_PATTERNS if re.search(pattern, t)]
-    elif re.search(r"\b(offer|excel|spreadsheet)\b", t):
-        out["workflow"] = "offer"
-    elif re.search(r"\b(pass|check|ready|pre-?check|issues?)\b", t):
-        out["workflow"] = "precheck"
-    else:
-        out["workflow"] = "ask"
-    return out
-
-
-class IntentRouter:
-    def __init__(self, llm):
-        self.llm = llm
-
-    def route(self, text: str) -> dict:
-        raw = self.llm.complete(ROUTER_SYSTEM, text, max_tokens=200) if self.llm.available else None
-        if raw:
-            try:
-                d = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
-                if d.get("workflow") in WORKFLOWS:
-                    return {"workflow": d["workflow"], "quote_ref": d.get("quote_ref"), "version": d.get("version"),
-                            "fix_kinds": [k for k in (d.get("fix_kinds") or []) if k in FIX_KINDS],
-                            "override_reason": d.get("override_reason"), "source": "llm"}
-            except (ValueError, TypeError, AttributeError):
-                pass
-        return keyword_route(text)
-```
 
 **`prototype/backend/app/orchestrator/ask.py`**
 ```python
@@ -3409,97 +3339,95 @@ class Asker:
 
 **`prototype/backend/app/orchestrator/chat.py`**
 ```python
-"""Chat front door: same workflows as the GUI, reached by words instead of buttons."""
+"""Chat front door: the conversation package understands the message; this posts its cards to the chat."""
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from ..guardrails import GuardrailError
+from .conversation.catalogue import Catalogue
+from .conversation.service import SCHEMA, ConversationService, StateStore
+from .conversation.understand import KeywordUnderstander, ModelUnderstander
 from .workflows import WorkflowError
 
 
-class ChatService:
-    def __init__(self, engine, store, router, bus, asker):
-        self.engine, self.store, self.router, self.bus, self.asker = engine, store, router, bus, asker
+class EngineAdapter:
+    """The conversation package's Engine port over WorkflowEngine and the read-only Asker."""
 
-    def handle(self, user_id: str, text: str, quote_id: Optional[str] = None) -> List[dict]:
+    def __init__(self, engine, asker):
+        self.engine, self.asker = engine, asker
+
+    def precheck(self, user_id, quote_id, channel):
+        return self.engine.precheck(user_id, quote_id, channel)
+
+    def propose_fix(self, user_id, quote_id, fix_ids, channel):
+        return self.engine.propose_fix(user_id, quote_id, fix_ids, channel)
+
+    def submit(self, user_id, quote_id, override_reason, channel):
+        return self.engine.submit(user_id, quote_id, override_reason, channel)
+
+    def confirm(self, user_id, run_id, token, texts, reason, channel):
+        return self.engine.confirm(user_id, run_id, token, texts, reason, channel)
+
+    def explain_rejection(self, user_id, quote_id, channel):
+        return self.engine.explain_rejection(user_id, quote_id, channel)
+
+    def assess(self, quote_id):
+        return self.engine.assess(quote_id)
+
+    def ask(self, user_id, question):
+        return self.asker.answer(user_id, question)
+
+
+class DealsAdapter:
+    """The Deals port: quote rows plus the owner, which lives on the opportunity."""
+
+    def __init__(self, store):
+        self.store = store
+
+    def quotes_for(self, user_id: str) -> List[dict]:
+        return [dict(q, sales_rep_id=user_id) for q in self.store.quotes_for(user_id)]
+
+    def quote(self, quote_id: str) -> Optional[dict]:
+        q = self.store.quote(quote_id)
+        return dict(q, sales_rep_id=self.store.owner_of(quote_id)) if q else None
+
+
+class ChatService:
+    def __init__(self, conn, engine, store, bus, asker, llm, audit):
+        conn.execute(SCHEMA)
+        catalogue = Catalogue.load()
+        self.bus = bus
+        self.conversation = ConversationService(
+            engine=EngineAdapter(engine, asker), deals=DealsAdapter(store), audit=audit,
+            states=StateStore(conn), catalogue=catalogue,
+            understander=ModelUnderstander(llm, catalogue, KeywordUnderstander(catalogue)),
+            user_errors=(WorkflowError, GuardrailError, KeyError, ValueError, PermissionError))
+
+    def handle(self, user_id: str, text: str, quote_id: Optional[str] = None, persona: str = "ae",
+               attachments: Optional[Sequence[str]] = None) -> List[dict]:
         first = self.bus.post(user_id, "user", text)["id"]
-        try:
-            reply = self._dispatch(user_id, text, quote_id)
-        except (WorkflowError, GuardrailError) as e:
-            reply = {"type": "text", "text": str(e)}
-        except KeyError as e:
-            reply = {"type": "text", "text": f"I couldn't find {e}."}
-        self.bus.post(user_id, "assistant", reply.get("text") or "", reply)
+        self._post(user_id, self.conversation.handle(user_id, persona, text, quote_id, attachments))
         return self.bus.messages(user_id, after=first - 1)
 
-    def _dispatch(self, user_id: str, text: str, context_quote_id: Optional[str]) -> dict:
-        intent = self.router.route(text)
-        wf = intent["workflow"]
-        if wf == "offer":
-            return {"type": "text", "text": "Upload the Excel offer under Submit a deal and I'll build the quote and check it."}
-        if wf == "ask":
-            return {"type": "text", "text": self.asker.answer(user_id, text)}
-        quote_id = self._resolve_quote(user_id, intent, text, context_quote_id)
-        if quote_id is None:
-            return self._which_deal(user_id)
-        if wf == "precheck":
-            return self.engine.precheck(user_id, quote_id, "chat")
-        if wf == "explain_rejection":
-            return self.engine.explain_rejection(user_id, quote_id, "chat")
-        if wf == "submit":
-            return self.engine.submit(user_id, quote_id, intent.get("override_reason"), "chat")
-        fixes = [f for f in self.engine.assess(quote_id)["fixes"] if f["changes"]]
-        chosen = self._match_fixes(fixes, intent["fix_kinds"])
-        if not chosen:
-            return {"type": "choose_fix", "quote_id": quote_id, "text": "Which fix should I prepare?",
-                    "options": [{"fix_id": f["fix_id"], "summary": f["summary"]} for f in fixes]}
-        return self.engine.propose_fix(user_id, quote_id, [f["fix_id"] for f in chosen], "chat")
+    def after_confirm(self, user_id: str, run_id: str, result: dict) -> None:
+        self._post(user_id, self.conversation.after_confirm(user_id, run_id, result))
 
-    @staticmethod
-    def _match_fixes(fixes: List[dict], kinds: List[str]) -> List[dict]:
-        if "all" in kinds:
-            return fixes
-        return [f for f in fixes
-                if f["rule_id"] in kinds or ("remove" in kinds and any(c["op"] == "remove_line" for c in f["changes"]))]
-
-    def _resolve_quote(self, user_id: str, intent: dict, text: str, context: Optional[str]) -> Optional[str]:
-        ref = intent.get("quote_ref")
-        if ref:
-            return ref
-        quotes = self.store.quotes_for(user_id)
-        if intent.get("version") and context and self.store.quote(context):
-            opp_id = self.store.quote(context)["opp_id"]
-            for q in quotes:
-                if q["opp_id"] == opp_id and int(q["quote_version"]) == intent["version"]:
-                    return q["quote_id"]
-        match = None
-        for q in quotes:  # ordered by version, so the last match is the latest
-            words = q["account_name"].lower().split()
-            key = " ".join(words[:-1]) or words[0]  # "van der berg" matches "Van der Berg Holdings"
-            if key in text.lower():
-                match = q["quote_id"]
-        return match or context
-
-    def _which_deal(self, user_id: str) -> dict:
-        latest = {}
-        for q in self.store.quotes_for(user_id):
-            latest[q["opp_id"]] = q
-        return {"type": "choose_deal", "text": "Which deal do you mean?",
-                "options": [{"quote_id": q["quote_id"], "label": f"{q['account_name']} v{int(q['quote_version'])} ({q['quote_status']})"}
-                            for q in latest.values()]}
+    def _post(self, user_id: str, cards: List[dict]) -> None:
+        for c in cards:
+            self.bus.post(user_id, "assistant", c.get("text") or "", c)
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd prototype/backend && .venv/bin/pytest tests/test_router_chat.py -v`
-Expected: 6 passed
+Run: `cd prototype/backend && .venv/bin/pytest tests/test_router_chat.py tests/conversation -v`
+Expected: 6 passed in `test_router_chat.py`, and the conversation package's tests still pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add prototype/backend
-git commit -m "feat(prototype): intent router, read-only ask and chat service"
+git commit -m "feat(prototype): chat wired to the conversation layer, read-only ask"
 ```
 
 ---
@@ -3692,7 +3620,6 @@ from .mocks.m365 import Directory
 from .orchestrator.ask import Asker
 from .orchestrator.chat import ChatService
 from .orchestrator.events import EventBus
-from .orchestrator.router import IntentRouter
 from .orchestrator.workflows import WorkflowEngine, WorkflowError
 from .rules.ruleset import RULESET
 from .store.db import connect, reset
@@ -3740,7 +3667,7 @@ def build_services(settings: Settings) -> Services:
     gateway = FoundryGateway(FallbackGateway(store, directory, settings, llm), _foundry_client(settings, credential),
                              AGENT_NAMES, settings.agent_backends, audit, settings.foundry_timeout_s)
     engine = WorkflowEngine(store, gateway, audit, bus, directory, settings)
-    chat = ChatService(engine, store, IntentRouter(llm), bus, Asker(store, llm))
+    chat = ChatService(conn, engine, store, bus, Asker(store, llm), llm, audit)
     return Services(settings, store, audit, bus, directory, llm, gateway, engine, chat)
 
 
@@ -3842,7 +3769,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/api/workflows/confirm")
     async def confirm(body: ConfirmBody):
         agents_on()
-        return run(s.engine.confirm, body.user, body.run_id, body.token, body.texts, body.reason, body.channel)
+        result = run(s.engine.confirm, body.user, body.run_id, body.token, body.texts, body.reason, body.channel)
+        s.chat.after_confirm(body.user, body.run_id, result)  # offers the next queued chat step, if any
+        return result
 
     @app.post("/api/workflows/submit")
     async def submit(body: SubmitBody):
@@ -3961,7 +3890,8 @@ def test_demo_path():
     assert fixed["version"] == 5 and fixed["issues"] == [] and fixed["status"] == "Needs approval"
 
     # 4. Submit: not auto-approved (CX line outside the catalogue), routed to Jonas
-    status = post("/api/chat", {"user": LARS, "text": "submit it", "quote_id": wid})[-1]["card"]
+    assert post("/api/chat", {"user": LARS, "text": "submit it", "quote_id": wid})[-1]["card"]["type"] == "clarify"
+    status = post("/api/chat", {"user": LARS, "text": "yes"})[-1]["card"]
     assert status["outcome"] == "human" and "Nexlara ERP Customer Experience is not in the pre-approved catalogue" in status["text"]
 
     # 5. Chicago offer: below-floor line, fix it, write the justification, routes to a human
@@ -4305,7 +4235,19 @@ export default function Card({ card, onAction, busy = false }) {
       return (
         <div className="card">
           {card.options.map((o) => (
-            <button key={o.quote_id} disabled={busy} onClick={() => onAction({ kind: "precheck", quote_id: o.quote_id })}>
+            <button key={o.quote_id} disabled={busy} onClick={() => onAction({ kind: "say", message: o.message || o.quote_id })}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      );
+    case "clarify":
+    case "next_step":
+      // Yes / No and similar buttons: each one sends its message to the chat, like typing it.
+      return (
+        <div className="card">
+          {card.options.map((o) => (
+            <button key={o.label} disabled={busy} onClick={() => onAction({ kind: "say", message: o.message })}>
               {o.label}
             </button>
           ))}
@@ -4573,6 +4515,7 @@ export default function ChatPanel({ user, quoteId, onCard }) {
   const act = async (action) => {
     setBusy(true);
     try {
+      if (action.kind === "say") { add(await api.chat(user, action.message, context)); return; }
       const card = await runAction(user, { ...action, channel: "chat" });
       add([{ id: null, role: "assistant", text: card.text || "", card }]);
     } catch (err) {
