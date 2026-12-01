@@ -1,0 +1,24 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+
+export default function AuditLog({ user, refresh }) {
+  const [rows, setRows] = useState([]);
+  useEffect(() => { api.audit(user).then(setRows); }, [user, refresh]);
+  return (
+    <section>
+      <h2>Audit log</h2>
+      <p className="muted">Every step, from the chat and from clicks: who, when, why, and which rule version.</p>
+      <table>
+        <thead><tr><th>Time</th><th>Actor</th><th>Channel</th><th>Workflow · step</th><th>Quote</th><th>Confirmed by</th><th>Reason</th><th>Rules</th></tr></thead>
+        <tbody>
+          {[...rows].reverse().map((e) => (
+            <tr key={e.id} title={JSON.stringify(e.output)}>
+              <td>{e.timestamp?.slice(11)}</td><td>{e.actor}</td><td>{e.channel}</td><td>{e.workflow} · {e.step}</td>
+              <td>{e.quote_id}</td><td>{e.confirmed_by}</td><td>{e.reason}</td><td>{e.rule_set_version}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
