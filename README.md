@@ -36,6 +36,7 @@ Python 3, standard library only:
 python3 analysis/derived_metrics.py   # the three metrics the brief requires
 python3 analysis/explore.py           # all other findings used in the playbook
 python3 analysis/business_case.py     # regenerates docs/business-case.md
+python3 analysis/export_business_case.py  # Excel and Word copies (needs openpyxl, python-docx)
 ```
 
 ## Status
@@ -45,7 +46,7 @@ python3 analysis/business_case.py     # regenerates docs/business-case.md
 | Diagnosis, story, future-state workflow, value logic, pod roles, pitch order | Done (playbook) |
 | Working demo, end to end | Not built (see `docs/prototype-blueprint.md`) |
 | Architecture diagram | Not drawn |
-| Business case figures (investment, run cost, payback) | Done ([docs/business-case.md](docs/business-case.md)) |
+| Business case figures (investment, run cost, payback) | Done ([docs/business-case.md](docs/business-case.md); Excel and Word copies alongside) |
 | Pitch deck (5–7 slides) | Not built |
 
 The full gap list is Step 16 of the playbook.
