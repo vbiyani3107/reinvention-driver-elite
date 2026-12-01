@@ -26,6 +26,7 @@ NOT_IN_SUMMARY = "Not in the summary."
 DEPRECATED = "Deprecated product: keep it (the pre-check will flag it) or use the successor."
 NOT_EUR = "The price isn't in euros. Enter the EUR price."
 PER_MONTH = "The price is per month. Enter the yearly price per unit."
+UNTIED_PRICE = "Line {n} gives a price, but I can't tell which product it belongs to. Enter the price."
 
 _NUM = r"\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
 _EUR = r"€|\b(?:eur|euros?)\b"
@@ -103,29 +104,37 @@ def _prices_on(line: str) -> List[Tuple[int, str, float]]:
     return sorted(found)
 
 
-def _price_from(text: str, n: int, shared: bool) -> Optional[dict]:
+def _price_from(text: str, n: int, shared: bool, unclear: bool) -> Optional[dict]:
+    """The price for one product, or {"line": n} alone when the line gives a price that can't be tied to
+    one product (validate turns that into a flagged blank, never list price)."""
     prices = _prices_on(text)
-    if not prices or (shared and len(prices) > 1):
-        return None
-    _, kind, amount = prices[0]
-    return {kind: _plain(amount), "line": n}
+    if prices and not (shared and len(prices) > 1):
+        _, kind, amount = prices[0]
+        return {kind: _plain(amount), "line": n}
+    return {"line": n} if unclear else None
 
 
-def _scopes(line: str, mentions: List[str]) -> List[Tuple[str, str, bool]]:
-    """(mention, text to read its quantity and price from, shared) per mention. A line naming one product is
-    read whole; on a line naming several, each product only gets the numbers in its own part of the line
-    ("1,200 Employee Central users and 50 Onboarding users"), so one product's number never lands on another."""
+def _scopes(line: str, mentions: List[str]) -> List[Tuple[str, str, bool, bool]]:
+    """(mention, text to read its quantity and price from, shared, unclear) per mention. A line naming one
+    product is read whole; on a line naming several, each product only gets the numbers in its own part of
+    the line ("1,200 Employee Central users and 50 Onboarding users"), so one product's number never lands on
+    another. `unclear` is set when the line gives a price that this product's part doesn't settle: its part
+    has several prices, or it has none while some price on the line sits outside a single-price part."""
     if len(mentions) == 1:
-        return [(mentions[0], line, False)]
-    out, pos = [], 0
+        return [(mentions[0], line, False, False)]
+    parts, pos = [], 0
     for mention in mentions:
         start = line.find(mention, pos)
-        end = start + len(mention)
-        pos = end
+        pos = start + len(mention)
         cuts = [0] + [m.end() for m in _PART_SEP.finditer(line, 0, start)]
-        stop = _PART_SEP.search(line, end)
-        out.append((mention, line[cuts[-1]:stop.start() if stop else len(line)], True))
-    return out
+        stop = _PART_SEP.search(line, pos)
+        parts.append((mention, cuts[-1], stop.start() if stop else len(line)))
+    prices = [at for at, _, _ in _prices_on(line)]
+    inside = [[at for at in prices if s <= at < e] for _, s, e in parts]
+    claimed = {found[0] for found in inside if len(found) == 1}
+    loose = any(at not in claimed for at in prices)
+    return [(mention, line[s:e], True, len(found) > 1 or (not found and loose))
+            for (mention, s, e), found in zip(parts, inside)]
 
 
 def _start_on(line: str) -> Optional[Tuple[int, str]]:
@@ -148,12 +157,12 @@ def fallback_extract(lines: List[str], catalogue: Dict[str, dict], opportunities
 
     rows: Dict[object, dict] = {}
     for i, line in enumerate(lines):
-        for mention, scope, shared in _scopes(line, find_product_mentions(line, catalogue)):
+        for mention, scope, shared, unclear in _scopes(line, find_product_mentions(line, catalogue)):
             skus = match_products(mention, catalogue)
             key = skus[0] if len(skus) == 1 else ("mention", " ".join(mention.lower().split()))
             row = rows.setdefault(key, {"sku_id": skus[0] if len(skus) == 1 else None, "seen": []})
             if all(seen[0] != i + 1 for seen in row["seen"]):
-                row["seen"].append((i + 1, mention, scope, shared))
+                row["seen"].append((i + 1, mention, scope, shared, unclear))
 
     products = []
     for row in rows.values():
@@ -167,9 +176,10 @@ def fallback_extract(lines: List[str], catalogue: Dict[str, dict], opportunities
         line_no = first[0]
         places = [first] + [entry for entry in seen if entry is not first]
         if len(rows) == 1:
-            places += [(n, None, lines[n - 1], False) for n in range(1, len(lines) + 1)
+            places += [(n, None, lines[n - 1], False, False) for n in range(1, len(lines) + 1)
                        if all(n != entry[0] for entry in places)]
-        price = next((p for p in (_price_from(text, n, shared) for n, _, text, shared in places) if p), None)
+        price = next((p for p in (_price_from(text, n, shared, unclear) for n, _, text, shared, unclear in places)
+                      if p), None)
         products.append({"mention": first[1], "line": line_no, "sku_id": row["sku_id"],
                          "quantity": {"value": _plain(quantity), "line": line_no} if quantity is not None else None,
                          "price": price})
@@ -269,6 +279,8 @@ def _check_price(part, lines: List[str]) -> dict:
     if blank:
         return blank
     kinds = [k for k in ("discount_pct", "unit_price_eur") if part.get(k) is not None]
+    if not kinds and _prices_on(text):
+        return _field(line=n, text=text, reason=UNTIED_PRICE.format(n=n))
     value = part.get(kinds[0]) if len(kinds) == 1 else None
     if not _is_number(value):
         return _field(line=n, text=text, reason=_doesnt_say(n))

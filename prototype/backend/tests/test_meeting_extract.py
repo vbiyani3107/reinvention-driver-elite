@@ -381,7 +381,23 @@ def test_two_products_on_one_line_keep_their_own_numbers(store):
     assert [(p["sku"]["value"], p["quantity"]["value"]) for p in products] == [
         ("NX-HCM-EC-USR", 1200), ("NX-HCM-OB-USR", 50)]
     assert products[0]["price"]["value"] == {"discount_pct": 10}
-    assert products[1]["price"]["value"] is None
+    assert products[1]["price"] == {"value": None, "line": None, "text": None, "status": "blank", "reason": None}
+
+
+@pytest.mark.parametrize("line", [
+    "- 1,200 HCM Employee Central users and 50 HCM Onboarding users, 10% off.",
+    "- 1,200 HCM Employee Central users at 10% or 15% off and 50 HCM Onboarding users.",
+])
+def test_price_that_cant_be_tied_to_one_product_is_blank_and_flagged(store, line):
+    lines = ["Date: 24 November 2026", "Account: Nashville Healthcare", line, "- 2 years, start 1 March."]
+    p = propose(lines, store)
+    reason = "Line 3 gives a price, but I can't tell which product it belongs to. Enter the price."
+    assert [prod["quantity"]["value"] for prod in p["products"]] == [1200, 50]
+    for prod in p["products"]:
+        assert prod["price"] == {"value": None, "line": 3, "text": line, "status": "blank", "reason": reason}
+    assert [f for f in p["flags"] if f["field"] == "price"] == [
+        {"field": "price", "product": "P1", "reason": reason}, {"field": "price", "product": "P2", "reason": reason}]
+    assert len(p["flags"]) == 2
 
 
 def test_price_on_a_line_naming_another_product_is_not_taken(store):
