@@ -1383,25 +1383,24 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
 <section id="team">
   <div class="sec-head">
     <div class="eyebrow">Step 14 · Our pod and the pitch</div>
-    <h2>Your pod of five, mapped to the RDE pod model</h2>
-    <p class="muted">The RDE model has five dedicated roles and three shared ones. With five people, each person takes one dedicated role, and three of you also wear a shared hat. Swap names if your strengths differ; what matters is that every role has a named owner.</p>
+    <h2>RDE Pod 1, mapped to the RDE pod model</h2>
+    <p class="muted">Five people: a Pod Lead, a Process FDE, a Platform Architect and two Full-Stack FDEs on Azure. Two of us also wear a shared hat. We chose not to staff AI Model Specialist and Data Specialist as separate seats, because the plan already gives their work to the Platform Architect and the FDEs. The roster's source of truth is <code>docs/team/rde-pod-roster.md</code>.</p>
   </div>
   <div class="tbl">
     <table>
       <thead><tr><th>RDE role</th><th>Type</th><th>Who in our pod</th><th>Owns in this case</th><th>Day-90 deliverable</th></tr></thead>
       <tbody>
-        <tr><td><b>RDE Pod Lead</b></td><td><span class="tag human">Dedicated</span></td><td>Spec</td><td>Scope, sequencing, the persona-session plan, clearing blockers, the leadership asks</td><td>Next 90-day plan</td></tr>
-        <tr><td><b>Domain &amp; Process Reinventor</b></td><td><span class="tag human">Dedicated</span></td><td>Business</td><td>Current vs future workflow, which human steps agents replace or support, the DoA tiers that stay</td><td>Future-state workflow</td></tr>
-        <tr><td><b>Full-Stack FDE</b></td><td><span class="tag human">Dedicated</span></td><td>FDE</td><td>The agents and the end-to-end demo on D365-shaped data</td><td>Working demo</td></tr>
-        <tr><td><b>AI Model Specialist</b></td><td><span class="tag human">Dedicated</span></td><td>AI &amp; Data</td><td>Which model does what; rules vs LLM; why the current ML score fails and what replaces it</td><td>Agent design, model choices</td></tr>
-        <tr><td><b>Data Specialist</b></td><td><span class="tag human">Dedicated</span></td><td>Quality</td><td>Joins across the CSVs, data gaps found, derived metrics, agent test cases and guardrails</td><td>Evidence of impact</td></tr>
-        <tr><td><b>Value Architect</b></td><td><span class="tag shared">Shared hat</span></td><td>Business</td><td>Value tree, displacement vs augmentation, payback, 60% scenario</td><td>Business case</td></tr>
-        <tr><td><b>Ecosystem Architect</b></td><td><span class="tag shared">Shared hat</span></td><td>FDE</td><td>How agents fit D365 CPQ, CRM, Power Platform and Azure AI; which side tools retire</td><td>Architecture diagram</td></tr>
-        <tr><td><b>Change Lead</b></td><td><span class="tag shared">Shared hat</span></td><td>Spec</td><td>Adoption plan, FBS transition, AI champions, the day-90 ownership model</td><td>Adoption and change plan</td></tr>
+        <tr><td><b>RDE Pod Lead</b></td><td><span class="tag human">Dedicated</span></td><td>Aymedy Galias</td><td>Scope, sequencing, the persona-session plan, clearing blockers, the leadership asks</td><td>Next 90-day plan</td></tr>
+        <tr><td><b>Domain &amp; Process Reinventor</b></td><td><span class="tag human">Dedicated</span></td><td>A. Kasperek-Karwowska<br><span class="muted">Process FDE</span></td><td>Current vs future workflow, which human steps agents replace or support, the DoA tiers that stay</td><td>Future-state workflow</td></tr>
+        <tr><td><b>Full-Stack FDE</b> ×2</td><td><span class="tag human">Dedicated</span></td><td>Sowmya Pillai<br>Neil McKenzie<br><span class="muted">Azure</span></td><td>The agents, the Deal Assistant and the end-to-end demo on D365-shaped data; data joins, derived metrics and agent tests</td><td>Working demo, evidence of impact</td></tr>
+        <tr><td><b>Ecosystem Architect</b></td><td><span class="tag shared">Shared hat · dedicated here</span></td><td>Vinaykumar Biyani<br><span class="muted">Platform Architect</span></td><td>Microsoft Foundry, AgentGateway, how agents fit D365 CPQ, CRM, Power Platform; which model does what; which side tools retire</td><td>Architecture diagram, model choices</td></tr>
+        <tr><td><b>Change Lead</b></td><td><span class="tag shared">Shared hat</span></td><td>Aymedy Galias</td><td>Adoption plan, FBS transition, AI champions, the day-90 ownership model</td><td>Adoption and change plan</td></tr>
+        <tr><td><b>Value Architect</b></td><td><span class="tag shared">Shared hat</span></td><td>A. Kasperek-Karwowska</td><td>Value tree, displacement vs augmentation, payback, 60% scenario</td><td>Business case</td></tr>
+        <tr><td><b>AI Model Specialist</b></td><td><span class="tag human">Dedicated</span></td><td class="muted">Not staffed</td><td>Covered by the Platform Architect (model choices in Foundry)</td><td>—</td></tr>
+        <tr><td><b>Data Specialist</b></td><td><span class="tag human">Dedicated</span></td><td class="muted">Not staffed</td><td>Covered by the Full-Stack FDEs (data, metrics, tests and guardrails)</td><td>—</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="muted">AI &amp; Data has the lightest load, so that person also backs up Quality on data work. If your strongest data person is the AI &amp; Data member, swap: they take Data Specialist, and Quality takes test design and guardrails under them.</p>
 
   <h3>The client team, mapped to the personas</h3>
   <div class="tbl">
@@ -1430,13 +1429,13 @@ ol.finds .tag{margin-left:4px;vertical-align:1px}
   <h3>The pitch, told from day 90</h3>
   <p class="muted">Covers both the mission slide's four deliverables and the brief's 7-slide list.</p>
   <div class="story">
-    <div class="beat"><span class="when">Then</span><p>Lars's deal 90 days ago: 84% of rejections preventable, recurring deals failing three to four times as often as perpetual ones. <span class="muted">· Reinventor</span></p></div>
-    <div class="beat"><span class="when">Now</span><p>The future-state workflow: who does what, where agents act, which DoA tiers stay. <span class="muted">· Reinventor</span></p></div>
-    <div class="beat"><span class="when">Demo</span><p>Lars's real rejected quote, end to end: offer → quote prep → explained flags → ASC 606 check → pre-check pass → routed or auto-approved → logged. <span class="muted">· FDE</span></p></div>
-    <div class="beat"><span class="when">How it's built</span><p>Agents on D365 CPQ and CRM, human decision points, failure modes, why it's AI-native. <span class="muted">· Ecosystem Architect + AI Model Specialist</span></p></div>
-    <div class="beat"><span class="when">Evidence</span><p>What changed in 90 days: first pass 33% → 82% on the replay, 401 approval days removed, SSP gaps closed. Then value: displacement vs augmentation, the 60% view, payback. <span class="muted">· Data Specialist + Value Architect</span></p></div>
-    <div class="beat"><span class="when">People</span><p>How work changed for AEs, FBS and approvers; champions, guardrails, owners. <span class="muted">· Change Lead</span></p></div>
-    <div class="beat"><span class="when">Next 90</span><p>Priorities, scale path to all geographies and renewals, the growth lever, and the leadership asks. Close on “do you back the next 90 days?” <span class="muted">· Pod Lead</span></p></div>
+    <div class="beat"><span class="when">Then</span><p>Lars's deal 90 days ago: 84% of rejections preventable, recurring deals failing three to four times as often as perpetual ones. <span class="muted">· Kasperek-Karwowska</span></p></div>
+    <div class="beat"><span class="when">Now</span><p>The future-state workflow: who does what, where agents act, which DoA tiers stay. <span class="muted">· Kasperek-Karwowska</span></p></div>
+    <div class="beat"><span class="when">Demo</span><p>Lars's real rejected quote, end to end: offer → quote prep → explained flags → ASC 606 check → pre-check pass → routed or auto-approved → logged. <span class="muted">· Sowmya + Neil</span></p></div>
+    <div class="beat"><span class="when">How it's built</span><p>Agents on D365 CPQ and CRM, human decision points, failure modes, why it's AI-native. <span class="muted">· Vinaykumar (Platform Architect)</span></p></div>
+    <div class="beat"><span class="when">Evidence</span><p>What changed in 90 days: first pass 33% → 82% on the replay, 401 approval days removed, SSP gaps closed. Then value: displacement vs augmentation, the 60% view, payback. <span class="muted">· Kasperek-Karwowska, with data from the FDEs</span></p></div>
+    <div class="beat"><span class="when">People</span><p>How work changed for AEs, FBS and approvers; champions, guardrails, owners. <span class="muted">· Aymedy</span></p></div>
+    <div class="beat"><span class="when">Next 90</span><p>Priorities, scale path to all geographies and renewals, the growth lever, and the leadership asks. Close on “do you back the next 90 days?” <span class="muted">· Aymedy</span></p></div>
   </div>
   <a class="next" href="#path"><b>Next · Step 15</b>The order of work on sprint day</a>
 </section>

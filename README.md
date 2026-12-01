@@ -11,9 +11,22 @@ Re-imagining the deal approval process at Nexlara Technologies: the RDE pod caps
 | `brief/` | The case as given: participant brief, intro deck, original data zip |
 | `data/appendix-sample-data/` | The Appendix A synthetic CSVs, unzipped |
 | `docs/playbook/` | The full playbook page (`nexlara-deal-approval.html`), 16 steps from "start here" to the brief check |
+| `docs/team/` | Our pod roster (`rde-pod-roster.md`): who holds which RDE role |
 | `docs/` | The story essay and the prototype blueprint |
 | `analysis/` | Scripts behind every number in the playbook, and their saved output |
 | `prototype/` | The working demo (not built yet) |
+
+## Our pod (RDE Pod 1)
+
+| Who | Role |
+|---|---|
+| Aymedy Galias | Pod Lead (also Change Lead) |
+| A. Kasperek-Karwowska | Process FDE: Domain & Process Reinventor (also Value Architect) |
+| Vinaykumar Biyani | Platform Architect (Ecosystem Architect) |
+| Sowmya Pillai | Full-Stack FDE (Azure) |
+| Neil McKenzie | Full-Stack FDE (Azure) |
+
+Full mapping to the RDE pod model: [docs/team/rde-pod-roster.md](docs/team/rde-pod-roster.md).
 
 ## Run the analysis
 
