@@ -26,7 +26,7 @@ class Intent:
 @dataclass
 class Pending:
     """The one card that is waiting on the user (spec 6.1)."""
-    kind: str                     # confirm | override | clarify | next_step | choose_deal
+    kind: str                     # confirm | override | clarify | next_step | choose_deal | capture
     created_at: str               # ISO 8601 with time zone
     run_id: Optional[str] = None
     token: Optional[str] = None   # stays in the state table; never sent to the model
@@ -57,7 +57,8 @@ class State:
 
 
 class Engine(Protocol):
-    """The Phase 1 WorkflowEngine. propose_fix → confirm {run_id, token, quote_id, items}; submit → status or override_needed."""
+    """The Phase 1 WorkflowEngine. propose_fix → confirm {run_id, token, quote_id, items}; submit → status or override_needed.
+    capture_meeting → capture_confirm {run_id, token, quote_id: None}, confirmed only by the card's own Confirm button."""
     def precheck(self, user_id: str, quote_id: str, channel: str) -> dict: ...
     def propose_fix(self, user_id: str, quote_id: str, fix_ids: List[str], channel: str) -> dict: ...
     def submit(self, user_id: str, quote_id: str, override_reason: Optional[str], channel: str) -> dict: ...
@@ -66,6 +67,7 @@ class Engine(Protocol):
     def explain_rejection(self, user_id: str, quote_id: str, channel: str) -> dict: ...
     def assess(self, quote_id: str) -> dict: ...  # {"fixes": [Fix]}
     def ask(self, user_id: str, question: str) -> str: ...
+    def capture_meeting(self, user_id: str, text: str, source: Optional[str], channel: str) -> dict: ...
 
 
 class Deals(Protocol):
