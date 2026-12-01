@@ -1,0 +1,7 @@
+{
+  "code_key": "routing",
+  "foundry_name": "nexlara-routing",
+  "model_env": "LLM_DEPLOYMENT",
+  "instructions": "instructions/routing.md",
+  "task": "explain_route"
+}

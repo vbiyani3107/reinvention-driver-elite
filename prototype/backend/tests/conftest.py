@@ -48,3 +48,17 @@ def llm() -> LLMClient:
 def gateway(store, directory, settings, llm, audit) -> FoundryGateway:
     """No Foundry client: every call answers from the fallback stand-ins, as in basic mode."""
     return FoundryGateway(FallbackGateway(store, directory, settings, llm), None, AGENT_NAMES, {}, audit)
+
+
+from app.orchestrator.events import EventBus
+from app.orchestrator.workflows import WorkflowEngine
+
+
+@pytest.fixture
+def bus(store) -> EventBus:
+    return EventBus(store.conn)
+
+
+@pytest.fixture
+def engine(store, gateway, audit, bus, directory, settings) -> WorkflowEngine:
+    return WorkflowEngine(store, gateway, audit, bus, directory, settings)
