@@ -20,9 +20,9 @@ def test_parse_dotenv_handles_quotes_and_export():
 
 def test_azd_values_copies_only_allowed_names():
     values = azd_values(parse_dotenv(FAKE_DOTENV))
-    assert set(values) == set(MAP.values())
+    assert set(values) == set(MAP.values()) | {"AZURE_RESOURCE_GROUP"}
     assert "AZURE_OPENAI_API_KEY" not in values and "do-not-copy" not in values.values()
-    assert "AZURE_RESOURCE_GROUP" not in values and "FOUNDRY_RESOURCE_GROUP" in values
+    assert values["AZURE_RESOURCE_GROUP"] == values["FOUNDRY_RESOURCE_GROUP"]
 
 
 def test_azd_values_names_what_is_missing():
@@ -38,4 +38,5 @@ def test_dockerignore_rules():
 
 
 def test_missing_env():
-    assert missing_env({}) and missing_env({name: "x" for name in MAP.values()}) == []
+    assert missing_env({}) and missing_env({name: "x" for name in MAP.values()}) == ["AZURE_RESOURCE_GROUP"]
+    assert missing_env({name: "x" for name in [*MAP.values(), "AZURE_RESOURCE_GROUP"]}) == []

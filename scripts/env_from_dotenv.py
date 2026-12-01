@@ -18,7 +18,7 @@ MAP = {
     "AZURE_TENANT_ID": "AZURE_TENANT_ID",
     "AZURE_SUBSCRIPTION_ID": "AZURE_SUBSCRIPTION_ID",
     "AZURE_LOCATION": "AZURE_LOCATION",
-    "AZURE_RESOURCE_GROUP": "FOUNDRY_RESOURCE_GROUP",  # azd uses AZURE_RESOURCE_GROUP for the app RG
+    "AZURE_RESOURCE_GROUP": "FOUNDRY_RESOURCE_GROUP",
     "AZURE_AI_FOUNDRY_RESOURCE_NAME": "FOUNDRY_ACCOUNT_NAME",
     "AZURE_AI_PROJECT_ENDPOINT": "FOUNDRY_PROJECT_ENDPOINT",
     "AZURE_OPENAI_ENDPOINT": "AZURE_OPENAI_ENDPOINT",
@@ -45,6 +45,8 @@ def azd_values(dotenv: Dict[str, str]) -> Dict[str, str]:
     if missing:
         raise SystemExit("Missing in .env: " + ", ".join(missing))
     values = {MAP[name]: dotenv[name] for name in MAP}
+    # The deployer's rights stop at the Foundry RG, so the app is deployed into it too (spec 4.4).
+    values["AZURE_RESOURCE_GROUP"] = values["FOUNDRY_RESOURCE_GROUP"]
     assert not any(word in name for name in values for word in SECRET_WORDS)
     return values
 

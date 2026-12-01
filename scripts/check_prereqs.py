@@ -10,9 +10,10 @@ from typing import List, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 NEEDED_ENV = ("AZURE_SUBSCRIPTION_ID", "AZURE_LOCATION", "AZURE_TENANT_ID", "FOUNDRY_RESOURCE_GROUP",
-              "FOUNDRY_ACCOUNT_NAME", "FOUNDRY_PROJECT_ENDPOINT", "AZURE_OPENAI_ENDPOINT", "LLM_DEPLOYMENT")
+              "FOUNDRY_ACCOUNT_NAME", "FOUNDRY_PROJECT_ENDPOINT", "AZURE_OPENAI_ENDPOINT", "LLM_DEPLOYMENT",
+              "AZURE_RESOURCE_GROUP")
 PROVIDERS = ("Microsoft.App", "Microsoft.ContainerRegistry", "Microsoft.OperationalInsights", "Microsoft.ManagedIdentity")
-AZURE_AI_USER_ROLE = "53ca6127-db72-4b80-b1b0-d745d6d5456d"  # must match infra/foundry-roles.bicep
+AZURE_AI_USER_ROLE = "53ca6127-db72-4b80-b1b0-d745d6d5456d"  # "Foundry User", formerly "Azure AI User"; must match infra/foundry-roles.bicep
 
 
 def dockerignore_problems(text: str) -> List[str]:
@@ -57,8 +58,10 @@ def main() -> int:
         for provider in PROVIDERS:
             if _az("provider", "show", "-n", provider, "--query", "registrationState") != "Registered":
                 problems.append(f"Resource provider {provider} is not registered. Run: az provider register -n {provider}")
-        if _az("role", "definition", "list", "--name", "Azure AI User", "--query", "[0].name") != AZURE_AI_USER_ROLE:
-            problems.append("The 'Azure AI User' role ID differs from infra/foundry-roles.bicep. Update the ID there and here.")
+        if _az("role", "definition", "list", "--name", AZURE_AI_USER_ROLE, "--query", "[0].name") != AZURE_AI_USER_ROLE:
+            problems.append("The 'Foundry User' role ID in infra/foundry-roles.bicep is not found in this tenant. Update the ID there and here.")
+        if os.environ.get("AZURE_RESOURCE_GROUP") != os.environ.get("FOUNDRY_RESOURCE_GROUP"):
+            problems.append("AZURE_RESOURCE_GROUP must equal FOUNDRY_RESOURCE_GROUP: the app is deployed into the Foundry RG.")
     for p in problems:
         print(f"PREREQ: {p}")
     if not problems:
