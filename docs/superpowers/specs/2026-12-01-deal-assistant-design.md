@@ -74,14 +74,28 @@ Each unit has one job and one interface, and can be tested on its own.
 |---|---|---|
 | Chat panel | React (Vite) | Microsoft Teams app + Copilot Studio |
 | Workspace GUI | React (Vite) | Power Apps / model-driven app in D365 |
-| Intent router | Python, Claude API, keyword fallback | Copilot Studio topics + generative orchestration |
+| Intent router | Python; LLM via a Foundry model deployment (Claude API as a local alternative); keyword fallback | Copilot Studio topics + generative orchestration |
 | Workflow engine | Python (FastAPI) | Power Automate / Azure AI Foundry Agent Service |
-| Agents | Python modules | Azure AI Foundry agents, Azure Functions for rules |
+| Agents | Local stand-ins behind `AgentGateway` (Phase 1) | Microsoft Foundry agents (specs in `docs/agents/`, written later); Azure Functions for rule tools |
 | Deal store | SQLite loaded from the CSVs | Dataverse / D365 CPQ and CRM |
 | M365, ServiceNow mocks | Python fakes with seed data | Microsoft Graph, ServiceNow connector |
 | Audit log | SQLite table | Dataverse audit + Microsoft Purview |
 
-The LLM model is configured in one place. The default is the latest Claude model; with no key, the app runs in basic mode (section 7).
+The LLM model is configured in one place. With no LLM available, the app runs in basic mode (section 7).
+
+### 4.3 Agent hosting: Microsoft Foundry
+
+The pod has access to Microsoft Foundry, so in the target design **every agent is a Foundry agent**. What we build is the front end and the orchestrator; the agents are hosted and versioned in Foundry.
+
+- **Agent specs are written separately, by the pod**, one per agent, in `docs/agents/` (later). This spec defines only the *contract* each agent must meet, not its prompt, model or tools.
+- **The orchestrator calls agents through one `AgentGateway` interface:** `invoke(agent_name, input) → output`. Each agent has a typed input and output (section 4.1), so the orchestrator doesn't care where an agent runs.
+- **Two gateway implementations:**
+  - `LocalGateway` runs local stand-ins: the rules engine plus template text. We build and test the whole app on it before any Foundry agent exists, and it is also the fallback when Foundry is unreachable.
+  - `FoundryGateway` calls the deployed Foundry agents through the Foundry project endpoint (Azure AI Projects SDK).
+  - Which gateway is used is set per agent in config, so agents can move to Foundry one at a time.
+- **Rules stay deterministic.** The Compliance rule checks are exposed as a tool (a local function now, an Azure Function later) that a Foundry agent *calls*. The agent explains the result; it never re-decides it.
+- **Guardrails stay in the orchestrator**, not in agent prompts: confirm gates, ownership, DoA and the audit log apply whichever gateway is used.
+- **Credentials (later stage).** No secrets in chat or in git. Locally, the person signs in themselves with `az login`, and the app uses `DefaultAzureCredential`. The endpoint and project names go in a git-ignored `.env`. When deployed, the app uses a managed identity with least-privilege roles on the Foundry project.
 
 ## 5. Phase 1 experience (Lars)
 
@@ -188,7 +202,7 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 
 ```
 prototype/
-  backend/        FastAPI app: api/, orchestrator/ (router, engine, events), agents/, rules/, adapters/, audit/
+  backend/        FastAPI app: api/, orchestrator/ (router, engine, events), gateway/ (local, foundry), agents_local/, rules/, adapters/, audit/
   frontend/       React (Vite): views/, chat/, components/
   sample-data/    synthetic seeds: approvers, OOO calendar, mailbox, sample Excel offer
   tests/
@@ -200,3 +214,4 @@ prototype/
 2. **Board threshold** for the early warning: not in the brief, so it needs an assumption or a clarification session.
 3. **Comp impact.** Auto-approval moves bookings earlier, which could change commission timing. We flag it in the pitch and don't assume it away (brief C7).
 4. **SSP gaps in the catalogue.** Some SKUs, such as `NX-AI-CAP-ENT`, have no published SSP, so no quote containing them can pass R5 without Finance. This backs the leadership ask to publish the missing SSPs.
+5. **Foundry deployment** (later stage): which Foundry project and region, which model deployment each agent uses, and whether the front end is hosted in Azure (App Service / Static Web Apps) or stays local for the demo.
