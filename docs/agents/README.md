@@ -22,7 +22,7 @@ The code key is what `AgentGateway.invoke(name, input)` and `AGENT_BACKENDS` use
 
 **Two shared pieces that are not agents, on purpose:**
 
-- **Rules tool** (`rules.check(quote_id, only=[rule ids]) → [Issue]`). The deterministic rule set v1 (spec 5.3). Each agent calls it with only its own rules. Agents explain results; they never re-decide them. Locally a Python function; in Azure an Azure Function exposed to agents as a tool.
+- **Rules tool** (`rules.check(quote_id, only=[rule ids]) → [Issue]`). The deterministic rule set v1 (spec 5.3). Each agent calls it with only its own rules. Agents explain results; they never re-decide them. Python code inside the app; the orchestrator runs it and sends each agent the result. Exposing it to agents as a Foundry tool is Phase 1b.
 - **Explainer skill** (`explain(kind, data) → text`). Plain-language text for issues, fixes, routes and rejections, with templates as the no-LLM fallback. Every agent and the orchestrator use it; it is not a ninth agent.
 
 ## Rule ownership (rule set v1)
@@ -90,7 +90,7 @@ Pain points (from the map): P1 manual Excel→CPQ transcription, LEP breaches su
 - **Agent proposes, a person confirms.** Agents have no write path. Writes go through the orchestrator's confirm gate with the owner's confirmation token.
 - **The workflow decides who goes next, not the agents** (spec 4.4). Agents never hand control to each other in a workflow that writes.
 - **Guardrails live in the orchestrator**: ownership, confirm gates, DoA, the auto-approval limit and the audit log apply whichever gateway runs the agent.
-- **Every agent has a local stand-in** in `prototype/backend/app/agents_local/` (or a stub for later-phase agents), so the demo runs with no Foundry and no LLM key.
+- **Every agent runs in Foundry and only writes the wording.** The numbers come from its deterministic stand-in in `prototype/backend/app/agents_fallback/`, which also supplies template text whenever Foundry can't answer (spec 4.2).
 - **Typed contracts.** Input and output are JSON objects with fixed fields; the orchestrator does not care where the agent runs.
 - Plain language, EUR, no jargon without an explanation.
 

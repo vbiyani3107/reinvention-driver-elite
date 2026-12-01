@@ -1,5 +1,7 @@
 # Deal Assistant Phase 1 (Lars) Implementation Plan
 
+> **SUPERSEDED (1 Dec 2026).** This plan was written for a local build. The spec is now Foundry-first (see the spec sections 10 and 11, and `CLAUDE.md`). Do not execute this plan. Use `docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md` instead.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A local, conversation-first deal workspace for Lars (AE-009). It has four views and a Teams-styled chat. Both call the same workflows, which pre-check quotes on the Appendix A data, propose fixes, apply them only on Lars's confirmation, route each quote (auto-approve or human tier), and log every step.
