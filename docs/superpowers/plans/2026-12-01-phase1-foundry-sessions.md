@@ -472,7 +472,9 @@ infra/main.bicep, app.bicep, foundry-roles.bicep, main.parameters.json, azure.ya
 scripts/hooks/*.sh and .github/workflows/ci.yml.
 Install the Azure CLI if it is missing, only to run az bicep build (no sign-in needed). Never run
 azd provision, azd up or any az command that changes Azure.
-azd down must only ever delete the app resource group; the Foundry resource group is never touched.
+The app is deployed into the existing Foundry resource group (resource-group-scoped Bicep; the deployer
+has no subscription-level rights). The predown hook must block azd down. The Bicep warning BCP334 on the
+registry name length is expected.
 
 Done when: az bicep build --file infra/main.bicep compiles, the sh -n hook check prints ok,
 .venv/bin/pytest -q is green, one commit, pull request open.
@@ -530,8 +532,8 @@ Do Task 17 ("First deploy and the demo walk-through") of
 docs/superpowers/plans/2026-12-01-deal-assistant-phase1-foundry.md, following spec section 11.1.
 - .env must be at the repo root (a worktree doesn't have it: copy it in by hand). Never print its values.
 - Install what's missing: Azure CLI, Azure Developer CLI, Python 3.11, Node 20.
-- Sign-in: a person with Contributor and role-assignment rights on the subscription and Azure AI User on
-  the Foundry project must sign in (az login --tenant ..., azd auth login --tenant-id ...). On a machine
+- Sign-in: a person with Contributor and role-assignment rights on the Foundry resource group and Foundry
+  User (formerly Azure AI User) on the Foundry project must sign in (az login --tenant ..., azd auth login --tenant-id ...). On a machine
   without a browser use --use-device-code and show the person the code.
 - Then python3 scripts/env_from_dotenv.py rde-demo and azd up.
 - If the smoke test fails right after the first deploy, wait five minutes (role assignments take time),

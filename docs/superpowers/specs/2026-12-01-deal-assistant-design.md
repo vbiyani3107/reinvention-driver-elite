@@ -104,19 +104,21 @@ One container in Azure runs the whole app. Four Foundry agents write the plain-l
 
 ### 4.4 Azure resources
 
-Phase 1 uses **two resource groups**:
+Phase 1 uses **one resource group**, the existing Foundry RG (`AZURE_RESOURCE_GROUP` in `.env`). The deployer's rights (Contributor, Role Based Access Control Administrator, Foundry User) stop at that group, so the app can't have its own group (open question 7, resolved 1 Dec 2026).
 
-| Resource group | What is in it | Who creates it |
-|---|---|---|
-| **Foundry RG** (`AZURE_RESOURCE_GROUP` in `.env`) | The existing Foundry resource, project and model deployment | Already exists. The deploy only adds two role assignments and creates agent versions. |
-| **App RG** (`rg-rde-<azd env name>`) | Container registry, Container Apps environment, the Container App, one user-assigned managed identity, Log Analytics | `azd up`. `azd down` deletes only this group. |
+| What | Who creates it |
+|---|---|
+| The existing Foundry resource, project and model deployment | Already exists. The deploy never modifies them; it only adds two role assignments and creates agent versions. |
+| Container registry, Container Apps environment, the Container App, one user-assigned managed identity, Log Analytics (all tagged `azd-env-name`) | `azd up`, with resource-group-scoped Bicep. |
+
+**Never run `azd down`.** It would delete the whole group, Foundry included. A `predown` hook blocks it. To remove the app, delete only the resources tagged `azd-env-name` in the portal.
 
 **Role assignments** (Bicep):
 
 | Identity | Role | Scope |
 |---|---|---|
 | App managed identity | AcrPull | Container registry |
-| App managed identity | Azure AI User | Foundry resource (call the agents) |
+| App managed identity | Foundry User (formerly Azure AI User) | Foundry resource (call the agents) |
 | App managed identity | Cognitive Services OpenAI User | Foundry resource (call the model deployment) |
 
 **Sign-in:** none in Phase 1. The URL is public, and the data is synthetic and fictional. Adding Entra sign-in to the Container App is a later step (open question 6).
@@ -279,8 +281,8 @@ scripts/
 |---|---|---|
 | `AZURE_TENANT_ID` | `AZURE_TENANT_ID` | Sign-in tenant check |
 | `AZURE_SUBSCRIPTION_ID` | `AZURE_SUBSCRIPTION_ID` | Where `azd` deploys |
-| `AZURE_LOCATION` | `AZURE_LOCATION` | Region for the app resource group |
-| `AZURE_RESOURCE_GROUP` | `FOUNDRY_RESOURCE_GROUP` | The existing Foundry RG (renamed, because `azd` uses `AZURE_RESOURCE_GROUP` for the app RG) |
+| `AZURE_LOCATION` | `AZURE_LOCATION` | Region for the app's resources |
+| `AZURE_RESOURCE_GROUP` | `FOUNDRY_RESOURCE_GROUP` and `AZURE_RESOURCE_GROUP` | The existing Foundry RG. `azd` deploys the app into the group named by `AZURE_RESOURCE_GROUP`, which is the same group |
 | `AZURE_AI_FOUNDRY_RESOURCE_NAME` | `FOUNDRY_ACCOUNT_NAME` | Scope of the role assignments |
 | `AZURE_AI_PROJECT_ENDPOINT` | `FOUNDRY_PROJECT_ENDPOINT` | Where agents are created and called |
 | `AZURE_OPENAI_ENDPOINT` | `AZURE_OPENAI_ENDPOINT` | Model endpoint for the router. Must be the v1 address ending in `/openai/v1`; the app uses the OpenAI v1 API, which needs no API version |
@@ -295,9 +297,9 @@ scripts/
 |---|---|
 | Azure CLI, Azure Developer CLI, Python 3.11, Node 20 | `az version`, `azd version`, `python3.11 --version`, `node --version` |
 | Signed in to the `.env` tenant (shared by every local session until it expires; signed out on 1 Dec 2026) | `az account show`, `azd auth login --check-status` |
-| Deployer can create a resource group in the subscription (Contributor) | `azd up` fails at step 2 if not (open question 7) |
-| Deployer can assign roles on the app RG and on the Foundry resource (Owner, User Access Administrator or Role Based Access Control Administrator) | same |
-| Deployer has Azure AI User or higher on the Foundry project (to create agents) | `deploy_agents.py` fails at step 3 if not |
+| Deployer has Contributor on the Foundry RG | `azd up` fails at step 2 if not. Confirmed 1 Dec 2026, with a read-only what-if |
+| Deployer can assign roles in the Foundry RG (Owner, User Access Administrator or Role Based Access Control Administrator, no condition) | same. Confirmed 1 Dec 2026 |
+| Deployer has Foundry User (formerly Azure AI User) or higher on the Foundry project (to create agents) | `deploy_agents.py` fails at step 3 if not. Confirmed 1 Dec 2026 |
 | Resource providers registered: `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.OperationalInsights`, `Microsoft.ManagedIdentity` | `check_prereqs.py` |
 | Test environment for the hooks: `prototype/backend/.venv` with the requirements installed | `check_prereqs.py` |
 
@@ -320,7 +322,7 @@ azd up
 
 `azd up` then:
 1. **Pre-provision hook:** `check_prereqs.py`, the backend tests and the front-end tests. A failure stops here.
-2. **Provision:** Bicep creates the app RG, its resources and the role assignments on the Foundry resource.
+2. **Provision:** Bicep creates the app's resources in the Foundry RG and the role assignments on the Foundry resource.
 3. **Post-provision hook:** `deploy_agents.py` creates a new version of the four Foundry agents.
 4. **Deploy:** builds the image in the registry (front end and API together) and rolls out the Container App.
 5. **Post-deploy hook:** `smoke_test.py` (section 8). It prints the app URL.
@@ -355,11 +357,7 @@ curl -X POST "$(azd env get-value APP_URL)/api/admin/reset-demo"
 
 ### 11.5 Tear down
 
-```bash
-azd down
-```
-
-This deletes the **app resource group only**. It never touches the Foundry resource group, project or model deployment. The Foundry agents stay in the project; delete them in the Foundry portal if they're no longer needed.
+**Don't use `azd down`** (the `predown` hook blocks it). The app shares the Foundry resource group, so `azd down` would delete the Foundry resource, project and model deployments too. Instead, in the Azure portal, delete only the resources in the group tagged `azd-env-name=<env name>`: the Container App, Container Apps environment, container registry, managed identity and the app's Log Analytics workspace. The Foundry agents stay in the project; delete them in the Foundry portal if they're no longer needed.
 
 ## 12. Open questions for the pod
 
@@ -369,4 +367,4 @@ This deletes the **app resource group only**. It never touches the Foundry resou
 4. **SSP gaps in the catalogue.** Some SKUs, such as `NX-AI-CAP-ENT`, have no published SSP, so no quote containing them can pass R5 without Finance. This backs the leadership ask to publish the missing SSPs.
 5. **Claude deployment.** Every agent uses `LLM_DEPLOYMENT`. Whether any agent should use the Claude deployment in `.env` depends on which models our Foundry project supports for agents; check before changing an agent's definition.
 6. **Sign-in.** Phase 1 has a public URL with synthetic data. Confirm that is acceptable for the pitch, or add Entra sign-in to the Container App (a small change, but it needs an app registration in the tenant).
-7. **App resource group.** If the deployer can't create a resource group in the subscription, the pod names an existing one for the app, and `azd down` must then not be used.
+7. **App resource group.** Resolved 1 Dec 2026: the deployer can't create a resource group, so the app is deployed into the existing Foundry RG and a `predown` hook blocks `azd down` (section 4.4).

@@ -17,7 +17,7 @@ The Nexlara Deal Assistant is built **Foundry-first**: what we build deploys to 
 - **Rules decide, AI explains.** Guardrails (confirm gates, ownership, DoA, auto-approval limit, audit log) live in the orchestrator code, never in agent instructions.
 - **`.env` at the repo root holds the Azure and Foundry settings.** It is git-ignored. Never print its values, paste them into chat, commit them or copy them into docs; refer to names only. A git worktree doesn't have it, so copy it in by hand.
 - **No keys in the deployed app.** It uses its managed identity. `AZURE_OPENAI_API_KEY` is never copied into the `azd` environment.
-- **`azd down` deletes the app resource group only.** Never delete or change the Foundry resource group, project or model deployments named in `.env`.
+- **Never run `azd down`.** The app is deployed into the Foundry resource group (the deployer has no rights outside it), so `azd down` would delete Foundry too; a `predown` hook blocks it. Never delete or change the Foundry resource, project or model deployments named in `.env`.
 
 ## Deploy (details in spec section 11)
 
