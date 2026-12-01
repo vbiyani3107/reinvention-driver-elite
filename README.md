@@ -22,8 +22,8 @@ Re-imagining the deal approval process at Nexlara Technologies: the RDE pod caps
 |---|---|
 | Aymedy Galias | Pod Lead (also Change Lead) |
 | A. Kasperek-Karwowska | Process FDE: Domain & Process Reinventor (also Value Architect) |
-| Vinaykumar Biyani | Platform Architect (Ecosystem Architect) |
-| Sowmya Pillai | Full-Stack FDE (Azure) |
+| Vinaykumar Biyani | Platform Architect (Ecosystem Architect), also Full-Stack FDE (Azure) |
+| Sowmya Pillai | Data Specialist |
 | Neil McKenzie | Full-Stack FDE (Azure) |
 
 Full mapping to the RDE pod model: [docs/team/rde-pod-roster.md](docs/team/rde-pod-roster.md).

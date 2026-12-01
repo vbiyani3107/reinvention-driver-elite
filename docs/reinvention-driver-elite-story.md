@@ -79,8 +79,9 @@ From leadership we need four things: agree the auto-approval threshold, publish 
 We're RDE Pod 1, five people working as one embedded pod (roster: `docs/team/rde-pod-roster.md`):
 - **Aymedy Galias, Pod Lead** (also Change Lead): sets the scope and sequence, and owns adoption.
 - **A. Kasperek-Karwowska, Process FDE** (Domain & Process Reinventor, also Value Architect): redesigns the workflow and builds the business case.
-- **Vinaykumar Biyani, Platform Architect** (Ecosystem Architect): designs the platform on Microsoft Foundry and how the agents fit D365, and decides which model does what.
-- **Sowmya Pillai and Neil McKenzie, Full-Stack FDEs (Azure):** build the agents and the demo, connect the data and write the tests and guardrails.
+- **Vinaykumar Biyani, Platform Architect** (Ecosystem Architect, also Full-Stack FDE): designs the platform on Microsoft Foundry and how the agents fit D365, decides which model does what, and builds the agents and the demo with Neil.
+- **Neil McKenzie, Full-Stack FDE (Azure):** builds the agents and the demo.
+- **Sowmya Pillai, Data Specialist:** connects the data, derives the metrics and writes the tests and guardrails.
 
 ## The one line to remember
 
