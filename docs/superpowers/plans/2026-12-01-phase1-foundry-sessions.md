@@ -5,7 +5,7 @@
 - `docs/superpowers/plans/2026-12-01-conversation-layer.md` (the conversation layer, 7 tasks; sessions **C1–C7**)
 
 **Replaces:** `2026-12-01-phase1-parallel-sessions.md` (written for the superseded local plan).
-**Status:** Nothing started.
+**Status:** Wave 1 (F01, F12, C1, C7) is done and merged (PR #3). Waves 2 onwards are run by the coordinating Cursor agent, one wave at a time; check with the pod before starting any session here yourself, so no task is built twice.
 
 Each session does **one task** on its own branch and opens a pull request into `main`. A session may start as soon as everything in its **Needs** column is merged into `main`. Sessions in the same wave don't depend on each other and can run at the same time.
 
