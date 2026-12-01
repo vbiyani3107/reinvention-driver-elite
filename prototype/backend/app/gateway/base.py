@@ -20,5 +20,9 @@ class AgentGateway:
         """Plain-language text from the agent, or None when only the templates can answer."""
         return self.explain_many([(agent, payload)])[0]
 
+    def extract(self, agent: str, task: str, payload: dict) -> Optional[dict]:
+        """A checked structured reply from the agent for a non-wording task, or None (caller uses its fallback)."""
+        return self.explain_many([(agent, dict(payload, task=task))])[0]
+
     def explain_many(self, requests: List[Tuple[str, dict]]) -> List[Optional[dict]]:
         return [None for _ in requests]
