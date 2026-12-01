@@ -1,0 +1,2 @@
+opp_id,account_name,account_segment,geography,deal_motion,product_line,estimated_acv_eur,contract_years,opp_stage,sales_rep_id,fbs_assigned,open_days,close_date_target,renewal_risk_score
+OPP-SYN-0001,Munich Tech GmbH,Corporate,DACH,Upsell,HCM,20000,1,Proposal,AE-009,False,5,2026-12-19,

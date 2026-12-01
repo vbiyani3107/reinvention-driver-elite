@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic architecture · Deal Assistant</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1f23; --muted: #5f6670; --line: #c9ced4;
+    --accent: #4b53bc; --accent-soft: #ecedfb; --good: #1a7f37; --good-soft: #e6f4ea;
+    --warn: #9a6700; --warn-soft: #fff4d6; --human: #b42318; --human-soft: #fde8e6;
+    --foundry: #0f6cbd; --foundry-soft: #e8f2fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171b; --panel: #1d2026; --ink: #e8eaed; --muted: #a2a9b3; --line: #3d424d;
+      --accent: #9ea4ff; --accent-soft: #262a45; --good: #5fd27e; --good-soft: #17301f;
+      --warn: #e3b341; --warn-soft: #33290f; --human: #ff7b72; --human-soft: #3a1c1a;
+      --foundry: #6cb6ff; --foundry-soft: #15263a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171b; --panel: #1d2026; --ink: #e8eaed; --muted: #a2a9b3; --line: #3d424d;
+    --accent: #9ea4ff; --accent-soft: #262a45; --good: #5fd27e; --good-soft: #17301f;
+    --warn: #e3b341; --warn-soft: #33290f; --human: #ff7b72; --human-soft: #3a1c1a;
+    --foundry: #6cb6ff; --foundry-soft: #15263a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.3rem; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; }
+  .eyebrow { font-size: .85rem; color: var(--muted); }
+  .lede { font-size: 1.1rem; color: var(--muted); max-width: 820px; }
+  .diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; overflow-x: auto; }
+  .diagram svg { width: 100%; min-width: 860px; height: auto; display: block; }
+  svg text { fill: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .t-h { font-size: 14px; font-weight: 700; }
+  .t-s { font-size: 11.5px; fill: var(--muted); }
+  .t-c { font-size: 12px; font-weight: 600; }
+  .zone { fill: none; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .zone-f { stroke: var(--foundry); }
+  .zone-a { stroke: var(--muted); }
+  .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+  .b-or { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .b-ag { fill: var(--foundry-soft); stroke: var(--foundry); stroke-width: 1.3; }
+  .b-sk { fill: var(--good-soft); stroke: var(--good); stroke-width: 1.3; }
+  .b-hu { fill: var(--human-soft); stroke: var(--human); stroke-width: 1.5; }
+  .b-lt { fill: var(--panel); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .b-sy { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; }
+  .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+  .arrow-h { stroke: var(--human); stroke-width: 1.5; fill: none; stroke-dasharray: 5 3; marker-end: url(#ahh); }
+  .badge { fill: var(--human); }
+  .badge-t { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; font-size: .9rem; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; border: 1.5px solid; }
+  .l-or::before { background: var(--accent-soft); border-color: var(--accent) !important; }
+  .l-ag::before { background: var(--foundry-soft); border-color: var(--foundry) !important; }
+  .l-sk::before { background: var(--good-soft); border-color: var(--good) !important; }
+  .l-hu::before { background: var(--human-soft); border-color: var(--human) !important; }
+  .l-lt::before { border-style: dashed !important; border-color: var(--muted) !important; }
+  .l-sy::before { background: var(--warn-soft); border-color: var(--warn) !important; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 1.02rem; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; margin: 14px 0; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); font-size: .93rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--accent-soft); }
+  code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  ul { padding-left: 22px; margin: 6px 0; }
+  .note { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Reinvention Driver Elite · Deliverable 3 · Draft for pod review · 1 Dec 2026</div>
+  <h1>Agentic architecture: the Deal Assistant</h1>
+  <p class="lede">One front door to every deal. The assistant and the approval workflow run in Microsoft Foundry: a hosted orchestrator calls a small team of agents, each backed by deterministic rules, and every change waits for a person to confirm.</p>
+
+  <h2>1. The architecture</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1100 866" role="img" aria-labelledby="dt dd">
+    <title id="dt">Deal Assistant agentic architecture</title>
+    <desc id="dd">Front doors feed a Foundry-hosted orchestrator, which calls Phase 1 agents and a shared explainer skill. Agents use rules and data tools in Azure and read and write D365 only through the orchestrator after a person confirms. Human decision points are numbered 1 to 4.</desc>
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+      <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--human)"/></marker>
+    </defs>
+
+    <!-- Front doors -->
+    <text class="t-s" x="20" y="22">FRONT DOORS AND PEOPLE</text>
+    <rect class="b-ag" x="20" y="32" width="320" height="64" rx="8"/>
+    <text class="t-h" x="36" y="58">Microsoft Teams · M365 Copilot</text>
+    <text class="t-s" x="36" y="78">Deal Assistant chat, published from Foundry</text>
+    <rect class="box" x="370" y="32" width="320" height="64" rx="8"/>
+    <text class="t-h" x="386" y="58">Workspace (web)</text>
+    <text class="t-s" x="386" y="78">My tasks · My deals · My processes · Submit</text>
+    <rect class="b-hu" x="720" y="32" width="360" height="64" rx="8"/>
+    <text class="t-h" x="736" y="58">People decide</text>
+    <text class="t-s" x="736" y="78">Lars (AE) confirms · Mia (approver) makes the DoA call</text>
+
+    <path class="arrow" d="M40 96 V150"/>
+    <path class="arrow" d="M530 96 V150"/>
+    <path class="arrow-h" d="M900 96 V150"/>
+
+    <!-- Foundry zone -->
+    <rect class="zone zone-f" x="12" y="112" width="1076" height="506" rx="12"/>
+    <text class="t-c" x="64" y="132" style="fill:var(--foundry)">MICROSOFT FOUNDRY PROJECT (RDE-EMEA-POD15-proj)</text>
+
+    <!-- Orchestrator -->
+    <rect class="b-or" x="28" y="150" width="1044" height="136" rx="10"/>
+    <text class="t-h" x="44" y="172">Orchestrator · Foundry hosted agent (Microsoft Agent Framework workflow)</text>
+    <text class="t-s" x="44" y="190">Fixed steps. The workflow decides who runs next, never the agents.</text>
+    <g>
+      <rect class="box" x="44" y="204" width="156" height="68" rx="6"/>
+      <text class="t-c" x="54" y="224">Intent router</text>
+      <text class="t-s" x="54" y="241">chat or click → workflow</text>
+      <text class="t-s" x="54" y="256">LLM, keyword fallback</text>
+      <rect class="box" x="210" y="204" width="156" height="68" rx="6"/>
+      <text class="t-c" x="220" y="224">Workflow engine</text>
+      <text class="t-s" x="220" y="241">W1–W6, typed hand-offs</text>
+      <text class="t-s" x="220" y="256">re-check only changes</text>
+      <rect class="box" x="376" y="204" width="156" height="68" rx="6"/>
+      <text class="t-c" x="386" y="224">Confirm gates</text>
+      <text class="t-s" x="386" y="241">single-use token per</text>
+      <text class="t-s" x="386" y="256">owner confirmation</text>
+      <rect class="box" x="542" y="204" width="170" height="68" rx="6"/>
+      <text class="t-c" x="552" y="224">Guardrails (in code)</text>
+      <text class="t-s" x="552" y="241">ownership · DoA · €250k cap</text>
+      <text class="t-s" x="552" y="256">override reason · kill switch</text>
+      <rect class="box" x="722" y="204" width="160" height="68" rx="6"/>
+      <text class="t-c" x="732" y="224">Audit log</text>
+      <text class="t-s" x="732" y="241">append-only, every step</text>
+      <text class="t-s" x="732" y="256">actor, rule version, reason</text>
+      <rect class="box" x="892" y="204" width="164" height="68" rx="6"/>
+      <text class="t-c" x="902" y="224">Event bus · nudges</text>
+      <text class="t-s" x="902" y="241">status, reminders,</text>
+      <text class="t-s" x="902" y="256">out-of-office reroute</text>
+    </g>
+
+    <path class="arrow" d="M126 286 V318"/>
+    <path class="arrow" d="M336 286 V318"/>
+    <path class="arrow" d="M546 286 V318"/>
+    <path class="arrow" d="M756 286 V318"/>
+
+    <!-- Agents -->
+    <text class="t-c" x="1072" y="312" text-anchor="end" style="fill:var(--foundry)">FOUNDRY AGENT SERVICE · PHASE 1</text>
+    <g>
+      <rect class="b-ag" x="28" y="322" width="196" height="84" rx="8"/>
+      <text class="t-h" x="40" y="344">Capture</text>
+      <text class="t-s" x="40" y="362">Excel offer → draft quote</text>
+      <text class="t-s" x="40" y="377">SKU match, catalogue pricing</text>
+      <text class="t-s" x="40" y="392">(W3)</text>
+      <rect class="b-ag" x="238" y="322" width="196" height="84" rx="8"/>
+      <text class="t-h" x="250" y="344">Configuration</text>
+      <text class="t-s" x="250" y="362">Phasing, LEP, auto-attach,</text>
+      <text class="t-s" x="250" y="377">lifecycle: R3 R4 R6 R7</text>
+      <text class="t-s" x="250" y="392">proposes the line fix</text>
+      <rect class="b-ag" x="448" y="322" width="196" height="84" rx="8"/>
+      <text class="t-h" x="460" y="344">Deal checker</text>
+      <text class="t-s" x="460" y="362">Term, SSP / ASC 606, discount,</text>
+      <text class="t-s" x="460" y="377">flags: R1 R5 R10 R11</text>
+      <text class="t-s" x="460" y="392">decodes flags, drafts text</text>
+      <rect class="b-ag" x="658" y="322" width="196" height="84" rx="8"/>
+      <text class="t-h" x="670" y="344">Routing</text>
+      <text class="t-s" x="670" y="362">Auto-approve or DoA chain,</text>
+      <text class="t-s" x="670" y="377">expected wait, out-of-office</text>
+      <text class="t-s" x="670" y="392">alternative</text>
+      <rect class="b-sk" x="868" y="322" width="204" height="84" rx="8"/>
+      <text class="t-h" x="880" y="344">Explainer skill</text>
+      <text class="t-s" x="880" y="362">Shared by every agent:</text>
+      <text class="t-s" x="880" y="377">plain-language text, with</text>
+      <text class="t-s" x="880" y="392">templates as the fallback</text>
+    </g>
+
+    <!-- Later agents -->
+    <text class="t-c" x="872" y="454" style="fill:var(--muted)">ROADMAP</text>
+    <text class="t-s" x="872" y="470">one agent at a time</text>
+    <g>
+      <rect class="b-lt" x="28" y="436" width="196" height="46" rx="8"/>
+      <text class="t-c" x="40" y="456">Approver assistant</text><text class="t-s" x="40" y="472">next 90 days</text>
+      <rect class="b-lt" x="238" y="436" width="196" height="46" rx="8"/>
+      <text class="t-c" x="250" y="456">Renewal</text><text class="t-s" x="250" y="472">next 90 days</text>
+      <rect class="b-lt" x="448" y="436" width="196" height="46" rx="8"/>
+      <text class="t-c" x="460" y="456">T&amp;C</text><text class="t-s" x="460" y="472">after day 180</text>
+      <rect class="b-lt" x="658" y="436" width="196" height="46" rx="8"/>
+      <text class="t-c" x="670" y="456">Contract</text><text class="t-s" x="670" y="472">after day 180</text>
+    </g>
+
+    <!-- Foundry platform -->
+    <rect class="b-ag" x="28" y="500" width="500" height="50" rx="8"/>
+    <text class="t-c" x="40" y="520">Foundry model deployment</text>
+    <text class="t-s" x="40" y="538">One model per agent, set in config (GPT 5.2 or Claude)</text>
+    <rect class="b-ag" x="544" y="500" width="470" height="50" rx="8"/>
+    <text class="t-c" x="556" y="520">Tracing · evaluations · content safety</text>
+    <text class="t-s" x="556" y="538">Every call traced; evaluation sets from the 85 quotes</text>
+    <text class="t-s" x="28" y="578">Identity: Entra ID, managed identity with least-privilege roles. No keys in code or chat.</text>
+    <text class="t-s" x="28" y="596">Agents call tools and read data. Only the orchestrator writes, after a confirmation token.</text>
+
+    <path d="M126 406 V413 M336 406 V413 M546 406 V413 M756 406 V413 M126 413 H1030" class="arrow" style="marker-end:none"/>
+    <path class="arrow" d="M1030 413 V626"/>
+    <text class="t-s" x="1038" y="520">tool</text>
+    <text class="t-s" x="1038" y="534">calls</text>
+
+    <!-- Azure tools and data -->
+    <rect class="zone zone-a" x="12" y="628" width="1076" height="130" rx="12"/>
+    <text class="t-c" x="26" y="648" style="fill:var(--muted)">AZURE · TOOLS AND DATA (deterministic, same input gives same answer)</text>
+    <rect class="b-sk" x="28" y="660" width="330" height="84" rx="8"/>
+    <text class="t-h" x="40" y="682">Rules tool · Azure Function</text>
+    <text class="t-s" x="40" y="700">rules.check(quote, only=[…]) → issues</text>
+    <text class="t-s" x="40" y="715">Rule set v1: R1, R3–R11. Versioned,</text>
+    <text class="t-s" x="40" y="730">owned by Commercial Finance (Priya)</text>
+    <rect class="b-sk" x="372" y="660" width="330" height="84" rx="8"/>
+    <text class="t-h" x="384" y="682">Deal tools · fix builders, routing</text>
+    <text class="t-s" x="384" y="700">catalogue.match, config.propose,</text>
+    <text class="t-s" x="384" y="715">route(quote). Typed in and out,</text>
+    <text class="t-s" x="384" y="730">checked against the agent's answer</text>
+    <rect class="box" x="716" y="660" width="356" height="84" rx="8"/>
+    <text class="t-h" x="728" y="682">Deal store · Azure SQL (demo)</text>
+    <text class="t-s" x="728" y="700">Loaded from the 8 Appendix A CSVs.</text>
+    <text class="t-s" x="728" y="715">History never changes: edits create a new</text>
+    <text class="t-s" x="728" y="730">working version. Audit log lives here.</text>
+
+    <path class="arrow" d="M540 744 V784"/>
+
+    <!-- Systems of record -->
+    <text class="t-s" x="20" y="778">SYSTEMS OF RECORD · production target (mocked in the demo)</text>
+    <rect class="b-sy" x="28" y="790" width="260" height="62" rx="8"/>
+    <text class="t-c" x="40" y="812">D365 CPQ</text><text class="t-s" x="40" y="830">quotes, BOM lines (Dataverse)</text>
+    <rect class="b-sy" x="302" y="790" width="260" height="62" rx="8"/>
+    <text class="t-c" x="314" y="812">D365 CRM</text><text class="t-s" x="314" y="830">opportunities, renewals</text>
+    <rect class="b-sy" x="576" y="790" width="240" height="62" rx="8"/>
+    <text class="t-c" x="588" y="812">Microsoft 365 (Graph)</text><text class="t-s" x="588" y="830">mail, out-of-office calendar</text>
+    <rect class="b-sy" x="830" y="790" width="242" height="62" rx="8"/>
+    <text class="t-c" x="842" y="812">ServiceNow</text><text class="t-s" x="842" y="830">genuine system faults only</text>
+
+    <!-- HITL badges -->
+    <circle class="badge" cx="522" cy="206" r="11"/><text class="badge-t" x="522" y="210">1</text>
+    <circle class="badge" cx="702" cy="206" r="11"/><text class="badge-t" x="702" y="210">2</text>
+    <circle class="badge" cx="802" cy="322" r="11"/><text class="badge-t" x="802" y="326">3</text>
+    <circle class="badge" cx="1058" cy="48" r="11"/><text class="badge-t" x="1058" y="52">4</text>
+  </svg>
+  </div>
+  <div class="legend">
+    <span class="l-or">Orchestrator (code)</span>
+    <span class="l-ag">Foundry agent or platform</span>
+    <span class="l-sk">Deterministic tool or shared skill</span>
+    <span class="l-sy">System of record</span>
+    <span class="l-lt">Roadmap</span>
+    <span class="l-hu">Human decision (numbered 1 to 4)</span>
+  </div>
+  <p class="note">The workspace web app is served from Azure Static Web Apps and calls the same orchestrator as Teams. Foundry publishes the orchestrator to Teams and M365 Copilot (a preview feature at the time of writing).</p>
+
+  <h2>2. How a request flows: "fix the phasing and swap the sunset SKU"</h2>
+  <ol>
+    <li><strong>Lars</strong> types it in Teams or clicks Fix in the workspace. Both reach the same orchestrator.</li>
+    <li>The <strong>intent router</strong> works out the workflow (W2 apply fix), the quote and the fixes. It never starts a write on a guess.</li>
+    <li>The orchestrator calls <strong>Configuration</strong> and <strong>Deal checker</strong>. Each calls the rules tool for its own rules only, then proposes exact changes with their euro effect.</li>
+    <li>The <strong>Explainer skill</strong> writes a plain-language confirm card. <strong>Human decision 1:</strong> Lars confirms; nothing is written before that.</li>
+    <li>The orchestrator writes a new working version, logs it, and re-runs only the rules the change touches.</li>
+    <li><strong>Routing</strong> returns auto-approve or the right approver. The orchestrator's guardrail double-checks any auto-approval. If the approver is out of office, Lars gets a nudge to reroute (<strong>decision 3</strong>).</li>
+    <li>Anything that needs judgement lands with <strong>Mia</strong>, who makes the delegation-of-authority call herself (<strong>decision 4</strong>).</li>
+  </ol>
+
+  <h2>3. Human-in-the-loop touchpoints</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Where</th><th>Who</th><th>Why it stays human</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Confirm a fix (W2)</td><td>Quote owner</td><td>Agents propose; no write without the owner's token</td></tr>
+      <tr><td>2</td><td>Override reason at submit (W4)</td><td>Quote owner</td><td>Warn, don't block: red items can go through with a logged reason that the approver sees</td></tr>
+      <tr><td>3</td><td>Reroute to the Super Approver</td><td>Quote owner</td><td>Routing only proposes the alternative</td></tr>
+      <tr><td>4</td><td>The approval decision</td><td>Approver under DoA</td><td>Non-negotiable in the brief. Agents summarise and never decide</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>4. Failure modes and how they are handled</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Failure</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Model or agent unavailable, bad output</td><td>Basic mode: keyword router and template text, with a "basic mode" badge. Rule results are unaffected.</td></tr>
+      <tr><td>Rules tool unavailable</td><td>No green result is ever shown. The card says the check could not run and the deal goes to a person.</td></tr>
+      <tr><td>Agent answer disagrees with the deterministic tool</td><td>The orchestrator drops the agent's version, logs it and uses the tool's.</td></tr>
+      <tr><td>Intent unclear</td><td>One clarifying question with buttons; never a guess at a write.</td></tr>
+      <tr><td>Write fails</td><td>Roll back, plain message, failure audited.</td></tr>
+      <tr><td>Forged or reused confirmation token</td><td>Refused and logged.</td></tr>
+      <tr><td>Auto-approval outside policy</td><td>Guardrail blocks it, logs it, and the quote goes to a person.</td></tr>
+      <tr><td>Agents misbehave generally</td><td>Kill switch turns the agents off; the workspace becomes a read-only viewer and the manual process takes over.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>5. Integration with D365</h2>
+  <ul>
+    <li><strong>Demo:</strong> the deal store is SQLite or Azure SQL loaded from the CSVs and stands in for D365. D365, M365 and ServiceNow are mocked behind one adapter each.</li>
+    <li><strong>Production:</strong> the same adapters point to D365 CPQ and CRM (Dataverse), Microsoft Graph and the ServiceNow connector. Agents only read through tools; the orchestrator is the single writer.</li>
+    <li class="note"><em>To confirm:</em> the exact D365 integration method (Dataverse Web API versus a connector layer) is not decided in the specs.</li>
+  </ul>
+
+  <h2>6. Why this is AI-native, not AI-assisted</h2>
+  <div class="grid">
+    <div class="card"><h3>It replaces hand-offs, not just answers questions</h3><p>Flag decoding by Field Business Support, the offline phasing tool and the ServiceNow ticket for an auto-attached unit are absorbed into the flow. A chatbot bolted onto the old process would leave all three in place.</p></div>
+    <div class="card"><h3>Problems are caught before submit</h3><p>41 of 49 rejected quotes failed on things a system could catch. The rules run as the quote is built, so the roughly ten-day wait for a rejection disappears.</p></div>
+    <div class="card"><h3>Rules decide, AI explains</h3><p>Policy is deterministic code and auditable. Agents turn results into plain language and drafts. That gives the speed of AI without an AI deciding an approval.</p></div>
+    <div class="card"><h3>Simple deals need no approver</h3><p>Clean catalogue deals under €250k are approved automatically, within policy, with the reason logged. People spend their time on judgement.</p></div>
+  </div>
+
+  <h2>7. Phase 1: what is deliverable in 90 days</h2>
+  <ul>
+    <li><strong>In:</strong> Lars's workspace (four views plus the deal page) and the chat; workflows W1–W6; the orchestrator, Capture, Configuration, Deal checker and Routing agents with the Explainer skill; rule set v1; audit log; kill switch.</li>
+    <li><strong>Out, on the roadmap:</strong> Approver assistant and Renewal (next 90 days), T&amp;C and Contract (after day 180), a real Teams bot and live D365 writes.</li>
+    <li><strong>Why it is credible:</strong> the rules and data already exist and replay on all 85 historical quotes; every agent is a tool-backed call, not open-ended autonomy.</li>
+  </ul>
+  <p class="note">Sources: design spec <code>docs/superpowers/specs/2026-12-01-deal-assistant-design.md</code>, agent specs in <code>docs/agents/</code>, Foundry explainer in <code>docs/foundry/</code>. Auto-approval limit, Board and MU CFO thresholds are assumptions pending the pod's clarification sessions. Foundry Agent Service access and Claude support there are not yet tested.</p>
+</main>
+</body>
+</html>
