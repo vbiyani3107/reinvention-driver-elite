@@ -17,3 +17,11 @@ from app.store.deal_store import DealStore
 @pytest.fixture
 def store(settings) -> DealStore:
     return DealStore(connect(settings.db_path, settings.data_dir, settings.seed_dir))
+
+
+from app.mocks.m365 import Directory
+
+
+@pytest.fixture
+def directory(store, settings) -> Directory:
+    return Directory(store.conn, settings.seed_dir / "approvers.json")
