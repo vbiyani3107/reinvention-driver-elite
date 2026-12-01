@@ -495,6 +495,9 @@ app/views.py, app/api.py, app/main.py, tests/test_api.py.
 /api/health takes llm_mode from llm.probe() and is a sync route. AGENTS_ENABLED=false makes workflow and
 chat routes return 503 while views stay readable. Test with FastAPI's TestClient only; never start uvicorn.
 
+tests/test_foundry_explanations.py::test_views_never_call_agents must now run, not skip (it skipped until
+app/views.py existed); check with pytest -rs.
+
 Done when: .venv/bin/pytest -q is green, one commit, pull request open. List the final API routes in your report.
 ```
 

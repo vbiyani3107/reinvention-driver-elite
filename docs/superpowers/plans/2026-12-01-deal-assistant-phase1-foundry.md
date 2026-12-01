@@ -2786,6 +2786,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from app.config import AGENT_NAMES
 from app.gateway.fallback import FallbackGateway
 from app.gateway.foundry import FoundryGateway
@@ -2845,7 +2847,7 @@ def test_foundry_down_falls_back_per_call(store, directory, settings, llm, audit
 
 
 def test_views_never_call_agents(store, directory, settings, llm, audit, bus):
-    from app.views import deals_view
+    deals_view = pytest.importorskip("app.views", reason="app/views.py arrives with Task 10").deals_view
 
     client = ScriptedAgents()
     deals_view(store, engine_with(client, store, directory, settings, llm, audit, bus), LARS)
@@ -3242,7 +3244,7 @@ class WorkflowEngine:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd prototype/backend && .venv/bin/pytest tests/test_workflows.py tests/test_foundry_explanations.py -v`
-Expected: 16 passed
+Expected: 15 passed, 1 skipped (`test_views_never_call_agents` runs once Task 10 adds `app/views.py`)
 
 - [ ] **Step 5: Commit**
 
