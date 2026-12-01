@@ -3,7 +3,8 @@ from __future__ import annotations
 import datetime as dt
 import sqlite3
 import statistics
-from typing import Dict, List, Optional, Tuple
+from contextlib import contextmanager
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from .db import insert_rows
 
@@ -57,12 +58,48 @@ def term_years(header: dict) -> Optional[float]:
     return (end - start).days / 365.25
 
 
+NEW_OPPORTUNITY_DEFAULTS = {"opp_stage": "Qualification", "open_days": 0, "fbs_assigned": False}
+SAVEPOINT = "deal_store_atomic"
+
+
 class DealStore:
     """Reads and writes deals. In the demo this is "D365 CPQ/CRM"."""
 
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
         self._catalogue: Optional[Dict[str, dict]] = None
+        self._atomic_depth = 0
+
+    # ---- transactions ----------------------------------------------------
+    def _commit(self) -> None:
+        if not self._atomic_depth:
+            self.conn.commit()
+
+    @contextmanager
+    def atomic(self) -> Iterator[None]:
+        """All store writes in the block are saved together or not at all.
+
+        Audit, chat and meeting writes commit on the same connection, so they must stay outside the block:
+        a commit inside it ends the savepoint and the rollback can no longer undo the earlier writes.
+        """
+        if self._atomic_depth:
+            raise RuntimeError("DealStore.atomic() is already open; it can't be nested.")
+        self.conn.commit()
+        self.conn.execute(f"SAVEPOINT {SAVEPOINT}")
+        self._atomic_depth = 1
+        try:
+            yield
+        except BaseException:
+            self._atomic_depth = 0
+            try:
+                self.conn.execute(f"ROLLBACK TO SAVEPOINT {SAVEPOINT}")
+                self.conn.execute(f"RELEASE SAVEPOINT {SAVEPOINT}")
+            except sqlite3.OperationalError as e:
+                raise RuntimeError("Something committed inside DealStore.atomic(), so the rollback is incomplete.") from e
+            raise
+        self._atomic_depth = 0
+        self.conn.execute(f"RELEASE SAVEPOINT {SAVEPOINT}")
+        self.conn.commit()
 
     # ---- reads -----------------------------------------------------------
     def _all(self, sql: str, args: tuple = ()) -> List[dict]:
@@ -80,6 +117,10 @@ class DealStore:
     def opportunity(self, opp_id: str) -> Optional[dict]:
         return self._one("SELECT * FROM opportunity_pipeline WHERE opp_id=?", (opp_id,))
 
+    def opportunities(self) -> List[dict]:
+        """Every opportunity, whoever owns it (read-only matching), synthetic ones included."""
+        return self._all("SELECT * FROM opportunity_pipeline ORDER BY opp_id")
+
     def opportunities_for(self, user_id: str) -> List[dict]:
         return self._all("SELECT * FROM opportunity_pipeline WHERE sales_rep_id=? ORDER BY opp_id", (user_id,))
 
@@ -93,6 +134,13 @@ class DealStore:
                WHERE o.sales_rep_id = ?
                ORDER BY o.account_name, CAST(q.quote_version AS REAL)""",
             (user_id,),
+        )
+
+    def all_quotes(self) -> List[dict]:
+        return self._all(
+            """SELECT q.*, o.account_name, o.sales_rep_id
+               FROM quote_header q LEFT JOIN opportunity_pipeline o ON o.opp_id = q.opp_id
+               ORDER BY q.quote_id"""
         )
 
     def lines(self, quote_id: str, include_removed: bool = False) -> List[dict]:
@@ -152,8 +200,24 @@ class DealStore:
         for i, flag in enumerate(flags or [], 1):
             row = dict(flag, flag_id=f"{qid}-F{i:02d}", quote_id=qid)
             insert_rows(self.conn, "dhi_flags", [{k: to_db(v) for k, v in row.items()}])
-        self.conn.commit()
+        self._commit()
         return qid
+
+    def _next_synthetic_opp_id(self) -> str:
+        rows = self.conn.execute("SELECT opp_id FROM opportunity_pipeline WHERE opp_id LIKE 'OPP-SYN-%'").fetchall()
+        numbers = [int(r[0][len("OPP-SYN-"):]) for r in rows if r[0][len("OPP-SYN-"):].isdigit()]
+        return f"OPP-SYN-{max(numbers, default=0) + 1:04d}"
+
+    def create_opportunity(self, fields: dict) -> str:
+        """A new synthetic opportunity. Stage Qualification, no FBS and 0 open days unless given."""
+        for key in ("account_name", "sales_rep_id"):
+            if not fields.get(key):
+                raise ValueError(f"A new opportunity needs '{key}'.")
+        opp_id = self._next_synthetic_opp_id()
+        row = dict(NEW_OPPORTUNITY_DEFAULTS, **fields, opp_id=opp_id, is_synthetic=True)
+        insert_rows(self.conn, "opportunity_pipeline", [{k: to_db(v) for k, v in row.items()}])
+        self._commit()
+        return opp_id
 
     def ensure_working(self, quote_id: str) -> Tuple[str, Dict[str, str]]:
         """Return a Draft version to edit. Historical quotes are copied, never changed."""
@@ -195,7 +259,7 @@ class DealStore:
 
     def update_header(self, quote_id: str, fields: dict) -> None:
         self._update("quote_header", "quote_id", quote_id, fields, None)
-        self.conn.commit()
+        self._commit()
 
     def apply_change(self, quote_id: str, change: dict) -> None:
         op = change.get("op")
@@ -215,7 +279,7 @@ class DealStore:
             self._swap_sku(quote_id, change["bom_id"], change["sku_id"])
         else:
             raise ValueError(f"Unknown change op: {op}")
-        self.conn.commit()
+        self._commit()
 
     def _swap_sku(self, quote_id: str, bom_id: str, new_sku_id: str) -> None:
         line = self._one("SELECT * FROM bom_line_items WHERE bom_id=? AND quote_id=?", (bom_id, quote_id))
@@ -252,4 +316,4 @@ class DealStore:
             "timestamp": dt.datetime.now().isoformat(timespec="seconds"),
             "days_since_submission": "", "comment_text": comment or "", "approver_ooo_flag": "FALSE",
         }])
-        self.conn.commit()
+        self._commit()
