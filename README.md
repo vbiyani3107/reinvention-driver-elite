@@ -12,7 +12,7 @@ Re-imagining the deal approval process at Nexlara Technologies: the RDE pod caps
 | `data/appendix-sample-data/` | The Appendix A synthetic CSVs, unzipped |
 | `docs/playbook/` | The full playbook page (`nexlara-deal-approval.html`), 16 steps from "start here" to the brief check |
 | `docs/team/` | Our pod roster (`rde-pod-roster.md`): who holds which RDE role |
-| `docs/` | The story essay and the prototype blueprint |
+| `docs/` | The story essay, the prototype blueprint and the business case |
 | `analysis/` | Scripts behind every number in the playbook, and their saved output |
 | `prototype/` | The working demo (not built yet) |
 
@@ -35,6 +35,7 @@ Python 3, standard library only:
 ```bash
 python3 analysis/derived_metrics.py   # the three metrics the brief requires
 python3 analysis/explore.py           # all other findings used in the playbook
+python3 analysis/business_case.py     # regenerates docs/business-case.md
 ```
 
 ## Status
@@ -44,7 +45,7 @@ python3 analysis/explore.py           # all other findings used in the playbook
 | Diagnosis, story, future-state workflow, value logic, pod roles, pitch order | Done (playbook) |
 | Working demo, end to end | Not built (see `docs/prototype-blueprint.md`) |
 | Architecture diagram | Not drawn |
-| Business case figures (investment, run cost, payback) | Framework only |
+| Business case figures (investment, run cost, payback) | Done ([docs/business-case.md](docs/business-case.md)) |
 | Pitch deck (5–7 slides) | Not built |
 
 The full gap list is Step 16 of the playbook.

@@ -12,7 +12,7 @@ A small web app that runs on the Appendix A CSVs. Mocked is fine; it needs to wo
 | Value logic: KPIs, the three kinds of value | Ready |
 | Working demo, end to end | Not built |
 | Architecture diagram | Not drawn: agents, data flows, human decision points, failure handling |
-| Business case figures | Framework only: no investment, run cost or payback yet. Deal volume per year isn't in the brief, so an assumption is needed. |
+| Business case figures | Ready: investment, run cost and break-even by phase in `docs/business-case.md` (volume derived from the data: 300 deals a year) |
 | Pitch deck (5–7 slides) | Not built: the content is on the page |
 
 ## 1. Login: who you are decides what you see
