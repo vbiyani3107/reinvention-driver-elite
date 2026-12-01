@@ -5905,7 +5905,7 @@ azd auth login --tenant-id <AZURE_TENANT_ID>
 - [ ] **Step 2: Create the azd environment from `.env`**
 
 Run: `python3 scripts/env_from_dotenv.py rde-demo`
-Expected: nine `set …` lines (names only), then `azd environment 'rde-demo' is ready. Next: azd up`.
+Expected: eight `set …` lines (names only), then `azd environment 'rde-demo' is ready. Next: azd up`.
 
 - [ ] **Step 3: Deploy**
 
