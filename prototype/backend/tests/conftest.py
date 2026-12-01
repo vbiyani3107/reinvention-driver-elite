@@ -25,3 +25,26 @@ from app.mocks.m365 import Directory
 @pytest.fixture
 def directory(store, settings) -> Directory:
     return Directory(store.conn, settings.seed_dir / "approvers.json")
+
+
+from app.audit import Audit
+from app.config import AGENT_NAMES
+from app.gateway.fallback import FallbackGateway
+from app.gateway.foundry import FoundryGateway
+from app.llm import LLMClient
+
+
+@pytest.fixture
+def audit(store) -> Audit:
+    return Audit(store.conn)
+
+
+@pytest.fixture
+def llm() -> LLMClient:
+    return LLMClient("none", "")
+
+
+@pytest.fixture
+def gateway(store, directory, settings, llm, audit) -> FoundryGateway:
+    """No Foundry client: every call answers from the fallback stand-ins, as in basic mode."""
+    return FoundryGateway(FallbackGateway(store, directory, settings, llm), None, AGENT_NAMES, {}, audit)
