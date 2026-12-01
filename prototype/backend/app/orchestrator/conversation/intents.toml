@@ -205,6 +205,20 @@ keywords = ['\b(fix|fixes|rephase|swap|remove|raise|replace)\b']
 samples = ["fix the phasing", "swap the sunset SKU and remove the AI unit"]
 
 [[intent]]
+name = "capture_meeting"
+label = "build a quote from"
+description = "Turn a pasted meeting summary or seller's notes into a draft quote, after the seller confirms."
+personas = ["ae"]
+slots = {}  # only the pre-pass sets meeting_text, so the model can't
+writes = true
+workflow = "W3"
+agents = ["capture"]
+contact = "FBS"
+phase = "1"
+keywords = ['\bmeeting (summary|notes|recap)\b', '\bcall notes\b', '\bcopilot (summary|recap)\b', '\bmy notes\b']
+samples = ["here are my notes from the Nashville call", "turn my meeting notes into a quote"]
+
+[[intent]]
 name = "offer"
 label = "build a quote from"
 description = "Turn an Excel offer into a draft quote."

@@ -29,6 +29,13 @@ CONFIRM = {"yes", "y", "yep", "yeah", "ok", "okay", "sure", "go ahead", "do it",
 CANCEL = {"no", "nope", "cancel", "stop", "no thanks", "don't", "dont", "never mind", "nevermind", "not now",
           "cancel it", "no cancel"}
 
+MEETING_HEADER_RE = re.compile(r"^\s*(#\s*)?(meeting (summary|recap|notes)|recap|call (notes|summary)|notes from"
+                               r"|my notes|here are my notes|copilot)\b", re.I)
+MEETING_LABEL_RE = re.compile(r"^\s*[-*]?\s*\**\s*(date|attendees|participants)\s*\**\s*:", re.I)
+NOTES_START_RE = re.compile(r"^\s*#*\s*(here are my notes|my notes|notes)\b", re.I)
+NO_COPILOT_RE = re.compile(r"\b(no|declined|without)\s+copilot\b", re.I)
+COPILOT_RE = re.compile(r"\b(copilot|recap)\b", re.I)
+
 
 # ---- pre-pass: runs before any model call ----
 
@@ -39,6 +46,29 @@ def _normalise(text: str) -> str:
 def control(text: str) -> Optional[str]:
     t = _normalise(text)
     return "confirm" if t in CONFIRM else "cancel" if t in CANCEL else None
+
+
+def _nonblank(text: str) -> List[str]:
+    return [line for line in text.splitlines() if line.strip()]
+
+
+def looks_like_meeting_text(text: str) -> bool:
+    """A pasted meeting summary or notes (addendum 9): it goes to Capture as data, never to an understander."""
+    lines = _nonblank(text)
+    if len(lines) >= 8:
+        return True
+    return len(lines) >= 3 and (bool(MEETING_HEADER_RE.match(lines[0]))
+                                or any(MEETING_LABEL_RE.match(line) for line in lines))
+
+
+def meeting_source_hint(text: str) -> Optional[str]:
+    """The header's source rule (addendum 6.3). None when nothing says, so the engine's header reading decides."""
+    first5 = _nonblank(text)[:5]
+    if (first5 and NOTES_START_RE.match(first5[0])) or any(NO_COPILOT_RE.search(line) for line in first5):
+        return "seller_notes"
+    if any(COPILOT_RE.search(line) for line in first5):
+        return "copilot"
+    return None
 
 
 @dataclass

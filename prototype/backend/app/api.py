@@ -18,6 +18,7 @@ from .llm import LLMClient
 from .mocks.m365 import Directory
 from .orchestrator.ask import Asker
 from .orchestrator.chat import ChatService
+from .orchestrator.errors import SaveFailed
 from .orchestrator.events import EventBus
 from .orchestrator.workflows import WorkflowEngine, WorkflowError
 from .rules.ruleset import RULESET
@@ -107,6 +108,47 @@ class OOOBody(BaseModel):
     on: bool
 
 
+class FailNextSaveBody(BaseModel):
+    on: bool
+
+
+class CaptureLine(BaseModel):
+    key: Optional[str] = None
+    sku_id: str
+    quantity: float
+    discount_pct: Optional[float] = None
+    unit_price_eur: Optional[float] = None
+    lifecycle_choice: Optional[str] = None
+
+
+class NewOpportunity(BaseModel):
+    account_name: str
+    account_segment: str
+    geography: str
+    deal_motion: str
+    close_date_target: Optional[str] = None
+
+
+class CaptureDiscardBody(BaseModel):
+    user: str
+    run_id: str
+    token: str
+    channel: str = "gui"
+
+
+class CaptureConfirmBody(CaptureDiscardBody):
+    """The run, plus the seller's confirm choices (Shared contracts)."""
+    source: Optional[str] = None
+    opp_id: Optional[str] = None
+    new_opportunity: Optional[NewOpportunity] = None
+    contract_start: str
+    term_years: int
+    lines: List[CaptureLine]
+
+    def choices(self) -> dict:
+        return self.model_dump(exclude={"user", "run_id", "token", "channel"})
+
+
 def create_app(settings: Optional[Settings] = None) -> FastAPI:
     s = build_services(settings or load_settings())
     app = FastAPI(title="Deal Assistant")
@@ -119,6 +161,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def run(fn, *args):
         try:
             return fn(*args)
+        except SaveFailed as e:
+            raise HTTPException(503, str(e))
         except WorkflowError as e:
             raise HTTPException(400, str(e))
         except GuardrailError as e:
@@ -156,7 +200,18 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         run(assert_can_read, s.store, s.directory, user, quote_id)
         b = s.store.bundle(quote_id)
         return {"header": b["header"], "opp": b["opp"], "lines": s.store.lines(quote_id, include_removed=True),
-                "flags": b["flags"], "events": s.store.events(quote_id), "audit": s.audit.entries(quote_id=quote_id)}
+                "flags": b["flags"], "events": s.store.events(quote_id), "audit": s.audit.entries(quote_id=quote_id),
+                "meeting": s.engine.meetings.for_quote(quote_id)}
+
+    @app.get("/api/meetings/{meeting_id}")
+    async def meeting(meeting_id: str, user: str):
+        rec = s.engine.meetings.get(meeting_id)
+        if rec is None:
+            raise HTTPException(404, f"Not found: {meeting_id}")
+        if rec["seller_id"] != user and not s.directory.is_read_only(user):
+            raise HTTPException(403, f"{user} can only open their own meeting summaries; "
+                                     f"{meeting_id} belongs to {rec['seller_id']}.")
+        return rec
 
     @app.post("/api/workflows/precheck")
     async def precheck(body: QuoteBody):
@@ -196,6 +251,25 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         content = await file.read()
         return run(s.engine.offer_to_quote, user, content, "gui")
 
+    @app.post("/api/workflows/capture")
+    async def capture(user: str = Form(...), source: Optional[str] = Form(None), text: Optional[str] = Form(None),
+                      file: Optional[UploadFile] = File(None)):
+        agents_on()
+        filename, content = (file.filename, await file.read()) if file is not None else (None, None)
+        return run(s.engine.capture_meeting, user, text, source, filename, content, "gui")
+
+    @app.post("/api/workflows/capture/confirm")
+    async def confirm_capture(body: CaptureConfirmBody):
+        agents_on()
+        result = run(s.engine.confirm_capture, body.user, body.run_id, body.token, body.choices(), body.channel)
+        s.chat.after_confirm(body.user, body.run_id, result)
+        return result
+
+    @app.post("/api/workflows/capture/discard")
+    async def discard_capture(body: CaptureDiscardBody):
+        agents_on()
+        return run(s.engine.discard_capture, body.user, body.run_id, body.token, body.channel)
+
     @app.post("/api/chat")
     async def chat(body: ChatBody):
         agents_on()
@@ -209,10 +283,17 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     async def ooo(body: OOOBody):
         return {"nudged": s.engine.simulate_ooo(body.person_id, body.on)}
 
+    @app.post("/api/demo/fail-next-save")
+    async def fail_next_save(body: FailNextSaveBody):
+        s.engine.d365.arm(body.on)
+        s.audit.record(actor="demo", workflow="demo", step="fail_next_save_on" if body.on else "fail_next_save_off")
+        return {"armed": s.engine.d365.armed}
+
     @app.post("/api/admin/reset-demo")
     async def reset_demo():
         reset(s.store.conn, s.settings.data_dir, s.settings.seed_dir)
         s.directory.outbox.clear()
+        s.engine.d365.arm(False)
         return {"reset": True}
 
     @app.get("/api/audit")
