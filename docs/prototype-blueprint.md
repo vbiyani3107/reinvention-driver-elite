@@ -1,4 +1,4 @@
-# Project First Yes: prototype blueprint
+# Reinvention Driver Elite: prototype blueprint
 
 A small web app that runs on the Appendix A CSVs. Mocked is fine; it needs to work end to end, not look like production.
 
@@ -49,7 +49,7 @@ In the demo, a sign-in screen with a role picker: Lars (AE), Mia (GCF approver),
 
 ## 3. Notifications
 
-| Today | First Yes |
+| Today | Reinvention Driver Elite |
 |---|---|
 | An email for every event; the discussion happens in reply chains | A notification only when you need to act: fix needed, decision needed, approved. It states the reason and links straight to the deal. |
 | AEs chase approvers | Live status on the deal |

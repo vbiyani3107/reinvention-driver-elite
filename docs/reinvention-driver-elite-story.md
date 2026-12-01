@@ -1,4 +1,4 @@
-# Project First Yes: getting Nexlara's deals approved the first time
+# Reinvention Driver Elite: getting Nexlara's deals approved the first time
 
 ## The company and the problem
 
@@ -32,7 +32,7 @@ We also questioned the targets, as the brief asked. Some don't add up: a 54% fir
 
 ## The idea: get to yes the first time
 
-Our project is called **First Yes**, because one lever drives all the others. If a quote is right the first time, there are fewer resubmissions. Fewer resubmissions mean shorter approval times, and shorter approval times mean less lost revenue. Auto-approving simple deals and cutting seller admin speed things up further. Five of the six headline KPIs are levers; the sixth, lost revenue, is the result.
+Our whole approach rests on one idea: **get the quote approved the first time**, because that one lever drives all the others. If a quote is right the first time, there are fewer resubmissions. Fewer resubmissions mean shorter approval times, and shorter approval times mean less lost revenue. Auto-approving simple deals and cutting seller admin speed things up further. Five of the six headline KPIs are levers; the sixth, lost revenue, is the result.
 
 We reinvented the process in three layers.
 
@@ -85,6 +85,6 @@ We're five people working as one embedded pod:
 
 ## The one line to remember
 
-Nexlara's deals aren't lost at approval; they're lost before anyone presses submit. First Yes catches the problem early, explains it in plain language, lets simple deals through automatically and keeps people in charge of real decisions. That gives sellers time back, protects revenue, and makes the move to subscriptions possible.
+Nexlara's deals aren't lost at approval; they're lost before anyone presses submit. Reinvention Driver Elite catches the problem early, explains it in plain language, lets simple deals through automatically and keeps people in charge of real decisions. That gives sellers time back, protects revenue, and makes the move to subscriptions possible.
 
 On the question you'll be asked after the build sprint, disrupt or defend: we're not polishing an old process. We're replacing preparation by hand with preparation by agents, so approval becomes an exception rather than a queue. A competitor without this process would look like this.

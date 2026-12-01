@@ -1,8 +1,8 @@
 # Reinvention Driver Elite
 
-**Project First Yes:** re-imagining the deal approval process at Nexlara Technologies, the Reinvention Driver Elite (RDE) pod capstone (full-day design sprint + prototype build).
+Re-imagining the deal approval process at Nexlara Technologies: the RDE pod capstone (full-day design sprint + prototype build).
 
-**The idea:** most Nexlara deals aren't lost at approval; they're lost before anyone presses submit. 41 of 49 rejected quotes in the sample data failed on things a system could catch first. First Yes catches problems before submission, explains them in plain language, auto-approves simple deals, and keeps people in charge of real decisions.
+**The idea:** most Nexlara deals aren't lost at approval; they're lost before anyone presses submit. 41 of 49 rejected quotes in the sample data failed on things a system could catch first. Reinvention Driver Elite catches problems before submission, explains them in plain language, auto-approves simple deals, and keeps people in charge of real decisions.
 
 ## Folder structure
 
