@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microsoft Foundry Explained</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1f23; --muted: #5f6670; --line: #dcdfe3;
+    --accent: #4b53bc; --accent-soft: #ecedfb; --good: #1a7f37; --warn: #9a6700; --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171b; --panel: #1d2026; --ink: #e8eaed; --muted: #a2a9b3; --line: #343842;
+      --accent: #9ea4ff; --accent-soft: #262a45; --good: #5fd27e; --warn: #e3b341; --bad: #ff7b72;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171b; --panel: #1d2026; --ink: #e8eaed; --muted: #a2a9b3; --line: #343842;
+    --accent: #9ea4ff; --accent-soft: #262a45; --good: #5fd27e; --warn: #e3b341; --bad: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; margin: 44px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .lede { font-size: 1.1rem; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; margin: 14px 0; }
+  .warn { border-left-color: var(--warn); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+  .grid .box { margin: 0; }
+  .tag { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); margin-left: 4px; vertical-align: middle; }
+  .tag.use { border-color: var(--good); color: var(--good); }
+  .tag.later { border-color: var(--warn); color: var(--warn); }
+  .tag.no { border-color: var(--bad); color: var(--bad); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--accent-soft); }
+  ol.flow { counter-reset: s; list-style: none; padding: 0; }
+  ol.flow li { counter-increment: s; position: relative; padding: 10px 12px 10px 48px; margin: 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  ol.flow li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--panel); font-weight: 700; text-align: center; line-height: 24px; font-size: .85rem; }
+  .who { font-weight: 600; }
+  .human { color: var(--good); font-weight: 600; }
+  code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  a { color: var(--accent); }
+  ul { padding-left: 22px; }
+  .arch { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; line-height: 1.45; white-space: pre; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="muted">Reinvention Driver Elite · Deal Assistant · 1 Dec 2026</p>
+  <h1>Microsoft Foundry, explained simply</h1>
+  <p class="lede">What Foundry is, what it gives us, which parts we use for the Deal Assistant, and how our agents hand work to each other.</p>
+
+  <div class="callout">
+    <strong>In one line:</strong> Foundry is Microsoft's workshop for AI agents in Azure. You pick a model, give it instructions and tools, and Foundry hosts it, watches it, keeps it safe, and can publish it into Teams. We keep our <em>business rules</em> and <em>approval steps</em> in our own code, and let Foundry host the agents that explain, summarise and draft.
+  </div>
+
+  <h2>1. What Foundry is</h2>
+  <p>Think of it like a kitchen. You need ingredients, recipes, cooks and someone checking the food before it leaves.</p>
+  <div class="grid">
+    <div class="box"><h3>Ingredients: Models</h3><p>A catalogue of AI models you deploy into your subscription, such as OpenAI GPT models, Anthropic Claude, Mistral and Llama. You choose one per agent.</p></div>
+    <div class="box"><h3>Recipes: Agents</h3><p>An agent is a model plus instructions plus tools. For example: "You explain Nexlara deal flags to sellers in plain words."</p></div>
+    <div class="box"><h3>Cooks working together: Workflows</h3><p>Several agents working in a set order, with steps where a person must approve before anything moves on.</p></div>
+    <div class="box"><h3>Quality check: Observability and safety</h3><p>Traces of every call, evaluations of answer quality, content safety filters, and who can use what.</p></div>
+  </div>
+  <p class="muted">You work in the Foundry portal (ai.azure.com) or from code using the Foundry SDK. Everything lives in a <strong>Foundry project</strong> inside your Azure subscription.</p>
+
+  <h2>2. The building blocks, and whether we use them</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Building block</th><th>What it does, in plain words</th><th>For us</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Foundry Models</strong></td><td>Deploy a model and get an endpoint. You pay per use. Several models can sit side by side.</td><td><span class="tag use">use</span> One deployment for chat and explanations.</td></tr>
+      <tr><td><strong>Agent Service</strong></td><td>Hosts agents. Keeps the conversation history, calls tools, and runs safely at scale.</td><td><span class="tag use">use</span> Our Quote Prep, Deal Health, Compliance-explainer and Routing-explainer agents.</td></tr>
+      <tr><td><strong>Tools</strong></td><td>Ways for an agent to <em>do</em> or <em>look up</em> something: call an API (OpenAPI), a function, an MCP server, search, code.</td><td><span class="tag use">use</span> Our rules engine becomes a tool. The agent calls it and explains the result, but never re-decides it.</td></tr>
+      <tr><td><strong>Knowledge</strong></td><td>Lets an agent answer from your documents, such as policies or the DoA handbook.</td><td><span class="tag later">later</span> Replaces AskQ2C (the policy chatbot).</td></tr>
+      <tr><td><strong>Connected agents</strong></td><td>One agent calls another agent as if it were a tool.</td><td><span class="tag later">later</span> Only for read-only questions.</td></tr>
+      <tr><td><strong>Multi-agent workflows</strong> <span class="tag">preview</span></td><td>Agents in a fixed order: sequential, with human-in-the-loop approval steps or group chat. Built on Microsoft Agent Framework.</td><td><span class="tag use">use</span> This is the shape of our orchestrator.</td></tr>
+      <tr><td><strong>Hosted agents</strong></td><td>Your own code (for example an Agent Framework workflow) packed in a container and run on Foundry-managed infrastructure.</td><td><span class="tag use">use</span> Where our orchestrator runs in Azure.</td></tr>
+      <tr><td><strong>Agent Framework handoff</strong></td><td>Agents pass the conversation to each other <em>and decide themselves</em> when to do it. Nobody sits in the middle.</td><td><span class="tag no">not for writes</span> Quote changes and approvals must follow fixed rules, not an agent's choice.</td></tr>
+      <tr><td><strong>Tracing and evaluations</strong></td><td>See every step an agent took, then score answers for accuracy and groundedness.</td><td><span class="tag use">use</span> Part of our agent-observability story for Priya and the CFO.</td></tr>
+      <tr><td><strong>Content safety and guardrails</strong></td><td>Filters harmful content and blocks prompt-injection attempts.</td><td><span class="tag use">use</span> On by default. Our business guardrails stay in our code.</td></tr>
+      <tr><td><strong>Publish to Teams and Microsoft 365 Copilot</strong> <span class="tag">preview</span></td><td>Turns an agent into a Teams app from the Foundry portal. The tenant admin approves it.</td><td><span class="tag use">use</span> How the Deal Assistant reaches Teams after the demo.</td></tr>
+      <tr><td><strong>Identity and access</strong></td><td>Sign-in with Entra ID, managed identities for apps, and role-based access on the project.</td><td><span class="tag use">use</span> No passwords or keys in code.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout warn"><strong>Check before you rely on it:</strong> features marked "preview" change often. Before building on them, look at the current Microsoft Learn page for each one (links at the end).</div>
+
+  <h2>3. Our orchestration platform, and how hand-offs work</h2>
+  <p>The question: when Lars types "fix the phasing", who decides which agent runs next? Our answer: <strong>the workflow decides, not the agents.</strong></p>
+  <div class="box">
+    <h3>The decision</h3>
+    <ul>
+      <li><strong>Orchestrator = a workflow with fixed steps.</strong> In the local demo it is our Python workflow engine. In Azure the same steps become a <strong>Microsoft Agent Framework workflow</strong> (sequential, with human-in-the-loop steps), running as a <strong>Foundry hosted agent</strong>.</li>
+      <li><strong>Agents = Foundry agents</strong>, called through one gateway. Each takes a defined input and returns a defined output, so agents can be swapped or upgraded one at a time.</li>
+      <li><strong>Rules = plain code exposed as a tool.</strong> The same quote always gets the same answer.</li>
+      <li><strong>Hand-off = the orchestrator passes one agent's structured output to the next agent.</strong> Agents never pass control to each other on their own when something will be written.</li>
+      <li><strong>Human hand-off = a confirm step.</strong> The workflow stops and waits for Lars's click, and it cannot continue without his confirmation token.</li>
+    </ul>
+  </div>
+
+  <h3>One request, step by step</h3>
+  <ol class="flow">
+    <li><span class="who">Lars</span> in Teams or the web app: "Fix the phasing and swap the sunset SKU."</li>
+    <li><span class="who">Intent router</span> (a model call) works out: workflow = <code>apply_fix</code>, quote = Q-2025-00033, fixes = phasing and sunset swap.</li>
+    <li><span class="who">Compliance tool</span> (rules code) re-checks the quote and returns the issues.</li>
+    <li><span class="who">Deal Health agent</span> takes those issues and returns the exact proposed changes, with their € effect. <span class="muted">Deal Health and Routing only need the compliance result, so they can run at the same time.</span></li>
+    <li><span class="who">Explainer agent</span> writes the confirm card in plain words.</li>
+    <li><span class="human">Lars confirms.</span> This is the human hand-off: nothing is written before it.</li>
+    <li><span class="who">Orchestrator</span> writes the change to the deal store (CPQ in production), logs it, and re-runs only the affected rules.</li>
+    <li><span class="who">Routing agent</span> decides auto-approve or the right approver, using the DoA rules in code. If the approver is out of office, Lars gets a nudge.</li>
+  </ol>
+
+  <h3>Why not let agents hand off freely?</h3>
+  <p>Handoff mode, where agents choose who goes next, is good for open-ended chat. For a quote it would mean an AI deciding whether a deal skips a step, which breaks two of the brief's hard constraints: DoA is non-negotiable, and every decision must be traceable. So the free handoff pattern is only allowed later, for read-only questions such as "which of my deals are stuck?".</p>
+
+  <h2>4. What we would run in your Azure subscription</h2>
+  <div class="arch">Teams / M365 Copilot ──(Foundry publish)──┐
+Web app (Azure Static Web Apps) ──────────┤
+                                          ▼
+          Orchestrator: Agent Framework workflow
+          (Foundry hosted agent; locally: FastAPI workflow engine)
+             │            │                 │
+             ▼            ▼                 ▼
+     Foundry agents   Rules tool        Deal store
+     (Agent Service)  (Azure Function)  (Azure SQL for the demo;
+     + model deploy.                     D365 CPQ/CRM in production)
+             │
+             ▼
+     Tracing + evaluations (Application Insights / Foundry)
+     Secrets: Key Vault · Identity: Entra ID + managed identity</div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Piece</th><th>Local demo now</th><th>In Azure</th><th>Production at Nexlara</th></tr></thead>
+    <tbody>
+      <tr><td>Chat front door</td><td>Teams-styled panel in the web app</td><td>Same web app; Teams via Foundry publish</td><td>Teams and M365 Copilot</td></tr>
+      <tr><td>Workspace screens</td><td>React app on your laptop</td><td>Azure Static Web Apps</td><td>Power Apps or a D365 app</td></tr>
+      <tr><td>Orchestrator</td><td>Python workflow engine</td><td>Agent Framework workflow as a Foundry hosted agent (or the same Python app on Azure Container Apps first)</td><td>Same</td></tr>
+      <tr><td>Agents</td><td>Local stand-ins behind the gateway</td><td>Foundry agents, switched on one at a time</td><td>Same</td></tr>
+      <tr><td>Rules</td><td>Python rules engine</td><td>Azure Function, exposed as an agent tool</td><td>Same, owned by Commercial Finance</td></tr>
+      <tr><td>Data</td><td>SQLite built from the CSVs</td><td>Azure SQL Database loaded from the CSVs</td><td>D365 CPQ and CRM (Dataverse)</td></tr>
+      <tr><td>M365, ServiceNow</td><td>Mocks</td><td>Mocks</td><td>Microsoft Graph, ServiceNow connector</td></tr>
+      <tr><td>Audit</td><td>SQLite table</td><td>Azure SQL table plus Foundry traces</td><td>Dataverse audit and Microsoft Purview</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>5. Credentials: how this stays safe</h2>
+  <ul>
+    <li><strong>You never paste keys into chat</strong>, and none go into git.</li>
+    <li><strong>On your laptop:</strong> you run <code>az login</code> yourself. The app uses Azure's standard sign-in chain (<code>DefaultAzureCredential</code>), so it borrows your login.</li>
+    <li><strong>Settings, not secrets:</strong> the Foundry project endpoint and agent names go in a <code>.env</code> file that git ignores.</li>
+    <li><strong>In Azure:</strong> the app runs with a <strong>managed identity</strong> that has only the roles it needs on the Foundry project, the database and Key Vault.</li>
+  </ul>
+
+  <h2>6. Your checklist for the deployment stage</h2>
+  <div class="box">
+    <ol>
+      <li>Create (or pick) a resource group and a <strong>Foundry project</strong> in a region that has the model you want.</li>
+      <li><strong>Deploy one model</strong> for the agents and the chat router.</li>
+      <li>Give yourself the <strong>Azure AI User</strong> role (or your organisation's equivalent) on the project.</li>
+      <li>Write one spec per agent in <code>docs/agents/</code>: purpose, input, output, tools, what it must never do.</li>
+      <li>Create the agents in Foundry from those specs and switch them on one at a time (<code>AGENT_BACKENDS=explainer=foundry,…</code>).</li>
+      <li>Then move the orchestrator, deploy the web app, and publish to Teams. Each is its own step, with its own check.</li>
+    </ol>
+  </div>
+
+  <h2>Sources</h2>
+  <ul class="muted">
+    <li><a href="https://devblogs.microsoft.com/foundry/introducing-multi-agent-workflows-in-foundry-agent-service/">Introducing multi-agent workflows in Foundry Agent Service</a> (Nov 2025)</li>
+    <li><a href="https://devblogs.microsoft.com/foundry/agent-service-build2026/">Foundry Agent Service at Build 2026</a> (Jun 2026)</li>
+    <li><a href="https://azure.microsoft.com/en-us/blog/introducing-microsoft-agent-framework/">Introducing Microsoft Agent Framework</a></li>
+    <li><a href="https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/handoff">Agent Framework: handoff orchestration</a></li>
+    <li><a href="https://learn.microsoft.com/azure/foundry/agents/how-to/publish-copilot">Publish a Foundry agent to Teams and Microsoft 365 Copilot</a></li>
+    <li><a href="https://devblogs.microsoft.com/foundry/agent-distribution-build2026/">Enterprise agent distribution in Microsoft Foundry</a> (Jun 2026)</li>
+  </ul>
+</main>
+</body>
+</html>

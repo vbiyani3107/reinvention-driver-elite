@@ -56,7 +56,7 @@ Each unit has one job and one interface, and can be tested on its own.
 | Unit | Does | Interface | Depends on |
 |---|---|---|---|
 | **Workspace GUI** | The four Lars views plus a deal detail page | Calls `POST /workflows/{name}`, `GET /views/*` | API |
-| **Chat panel** | Teams-styled conversation; renders cards with buttons | `POST /chat` returns messages and cards; server-sent events for nudges | API |
+| **Chat panel** | Teams-styled conversation; renders cards with buttons | `POST /chat` returns messages and cards; the panel polls for nudges every 2 s | API |
 | **Intent router** | Text → `{workflow, slots}` or `ask` (read-only Q&A) or `clarify` | `route(text, user, context) → Intent` | LLM client, keyword fallback |
 | **Workflow engine** | Runs a workflow's fixed steps; pauses at confirm gates; resumes with a confirmation token | `run(name, slots, user)`, `resume(run_id, token)` | Agents, store, audit, guardrails |
 | **Compliance agent** | All policy rules; pure functions | `check(quote, rules=all) → [Issue]` | Store (read), rule set |
@@ -72,14 +72,14 @@ Each unit has one job and one interface, and can be tested on its own.
 
 | Demo component | Stack | Production equivalent |
 |---|---|---|
-| Chat panel | React (Vite) | Microsoft Teams app + Copilot Studio |
-| Workspace GUI | React (Vite) | Power Apps / model-driven app in D365 |
-| Intent router | Python; LLM via a Foundry model deployment (Claude API as a local alternative); keyword fallback | Copilot Studio topics + generative orchestration |
-| Workflow engine | Python (FastAPI) | Power Automate / Azure AI Foundry Agent Service |
+| Chat panel | React (Vite) | Microsoft Teams and M365 Copilot, published from Foundry |
+| Workspace GUI | React (Vite) | Azure Static Web Apps (demo in Azure); Power Apps or a D365 app (production) |
+| Intent router | Python; LLM via a Foundry model deployment (Claude API as a local alternative); keyword fallback | A model call inside the orchestrator workflow (Foundry model deployment) |
+| Workflow engine | Python (FastAPI) | Microsoft Agent Framework workflow (sequential + human-in-the-loop), run as a Foundry hosted agent (section 4.4) |
 | Agents | Local stand-ins behind `AgentGateway` (Phase 1) | Microsoft Foundry agents (specs in `docs/agents/`, written later); Azure Functions for rule tools |
-| Deal store | SQLite loaded from the CSVs | Dataverse / D365 CPQ and CRM |
+| Deal store | SQLite loaded from the CSVs | Azure SQL Database loaded from the CSVs (demo in Azure); D365 CPQ and CRM (production) |
 | M365, ServiceNow mocks | Python fakes with seed data | Microsoft Graph, ServiceNow connector |
-| Audit log | SQLite table | Dataverse audit + Microsoft Purview |
+| Audit log | SQLite table | Azure SQL table + Foundry tracing (demo in Azure); Dataverse audit + Microsoft Purview (production) |
 
 The LLM model is configured in one place. With no LLM available, the app runs in basic mode (section 7).
 
@@ -96,6 +96,31 @@ The pod has access to Microsoft Foundry, so in the target design **every agent i
 - **Rules stay deterministic.** The Compliance rule checks are exposed as a tool (a local function now, an Azure Function later) that a Foundry agent *calls*. The agent explains the result; it never re-decides it.
 - **Guardrails stay in the orchestrator**, not in agent prompts: confirm gates, ownership, DoA and the audit log apply whichever gateway is used.
 - **Credentials (later stage).** No secrets in chat or in git. Locally, the person signs in themselves with `az login`, and the app uses `DefaultAzureCredential`. The endpoint and project names go in a git-ignored `.env`. When deployed, the app uses a managed identity with least-privilege roles on the Foundry project.
+
+### 4.4 Orchestration platform and hand-offs
+
+**Decision: the workflow decides, not the agents.**
+
+- **Orchestrator.** In the local demo it is our Python `WorkflowEngine`. In Azure the same fixed steps become a **Microsoft Agent Framework workflow** (sequential pattern with human-in-the-loop steps), run as a **Foundry hosted agent**. A simpler first step in Azure is to run the same Python app on Azure Container Apps; only the hosting changes.
+- **Agent-to-agent hand-off.** The orchestrator passes one agent's structured output (section 4.1 contracts) to the next agent. Agents never transfer control to each other on their own in any workflow that writes. Agent Framework's free *handoff* pattern, where agents pick who goes next, is allowed later for read-only questions only (W6), because a quote skipping a step on an AI's choice would break DoA and traceability.
+- **Human hand-off.** A confirm gate (W2, override reason in W4, reroute in W4) is a human-in-the-loop step. The workflow cannot continue without the owner's confirmation token.
+- **Parallel agents.** In W1, Deal Health and Routing depend only on the Compliance result, so they may run in parallel. Phase 1 runs them in sequence for simplicity; the contracts allow fan-out without change.
+- **Publishing.** The orchestrator agent is published to Teams and Microsoft 365 Copilot from Foundry (preview at the time of writing). The web app calls the same orchestrator through the API.
+
+### 4.5 Target Azure deployment (later stage, not in the Phase 1 plan)
+
+| Piece | Azure service |
+|---|---|
+| Web app | Azure Static Web Apps |
+| Orchestrator + API | Foundry hosted agent (Agent Framework workflow); first step: Azure Container Apps |
+| Agents and model | Foundry Agent Service + one Foundry model deployment |
+| Rules tool | Azure Function, exposed to agents as a tool |
+| Deal store and audit | Azure SQL Database, loaded from the CSVs |
+| Teams | Foundry publish to Teams and Microsoft 365 Copilot |
+| Observability | Application Insights + Foundry tracing and evaluations |
+| Secrets and identity | Key Vault; Entra ID; managed identity with least-privilege roles |
+
+Plain-language explainer for the pod: [docs/foundry/microsoft-foundry-explained.html](../../foundry/microsoft-foundry-explained.html).
 
 ## 5. Phase 1 experience (Lars)
 
@@ -130,7 +155,6 @@ The pod has access to Microsoft Foundry, so in the target design **every agent i
 | Rule | Check | Source |
 |---|---|---|
 | R1 Term | Contract term is 1, 2 or 3 years; end date after start date | DHI-C-001, DATA_ERROR |
-| R2 Totals | Header ACV equals the sum of BOM lines (tolerance €1); one currency | DATA_ERROR |
 | R3 Phasing | Year-1 ACV ≥ 50% of total ACV | DHI-C-002, PHASING_NONCOMPLIANT |
 | R4 LEP | Net price ≥ LEP on every line | DHI-C-005, PRICE_BELOW_LEP |
 | R5 SSP | SSP documented on every Consumption and Subscription+Overage line | DHI-C-007, approver comments |
@@ -150,7 +174,7 @@ Auto-approve only if **all** hold: ACV below **€250k** (default, configurable)
 ### 5.5 Demo path (rehearse this)
 
 1. Pick Lars. My tasks shows Van der Berg needing attention.
-2. Open `Q-2025-00033` (v2). The pre-check shows: Year 1 at 31% (rule needs 50%), the SSP gap on a consumption line, an auto-attached AI unit, ERP Finance on Sunset Notice. Each issue has a plain-language explanation and a bucket.
+2. Open `Q-2025-00033` (v2). The pre-check shows: Year 1 at about 22% by the line data (the approver's comment says 31%; the rule needs 50%), the SSP gap on a consumption line, an auto-attached AI unit, ERP Finance on Sunset Notice. Each issue has a plain-language explanation and a bucket.
 3. In chat: "fix the phasing, swap the sunset SKU, and remove the AI unit, the customer declined it". Three confirm cards appear (the AI unit removal is soft, with Lars's reason). Lars confirms; only R3, R5, R6 and R7 re-run. Removing the AI unit also clears the SSP gap, because `NX-AI-CAP-ENT` has no published SSP in the catalogue. The working version becomes v5.
 4. "Submit it." All checks are green, but the deal is **not** auto-approved: `NX-ERP-CX-TNT` is outside the pre-approved catalogue. The assistant says so in plain words and routes the quote to the First Approver with the expected wait. This shows the routing logic honestly.
 5. Upload the sample Excel offer for Chicago Manufacturing. A draft quote is built and pre-checked. The pre-check finds the line below LEP, Lars accepts the fix, and the quote routes to a human tier because it's above the threshold.
@@ -167,8 +191,9 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 - The eight CSVs load into SQLite on start. **Historical rows are never changed**; they are the evidence.
 - Live edits create a new working version of the quote (v5 for Van der Berg), the way CPQ versions quotes.
 - New tables: `audit_log`, `workflow_runs`, `tasks`, `chat_messages`, `events`, `rule_sets`.
-- Mock data the CSVs don't hold: approver names and out-of-office calendar, mock mailbox, ServiceNow tickets. Seed files live in `prototype/sample-data/`, clearly marked synthetic.
-- Known messy data is shown, not cleaned. For example, `Q-2025-00033` has a blocker flag pointing at a line whose `ssp_documented` is TRUE. The assistant reports the inconsistency as an issue.
+- Mock data the CSVs don't hold: approver names and out-of-office calendar, mock mailbox. A ServiceNow mock is added when a workflow first needs a ticket (not in Phase 1). Seed files live in `prototype/sample-data/`, clearly marked synthetic.
+- Known messy data is shown, not cleaned. For example, `Q-2025-00033` has an open SSP blocker flag on a line whose `ssp_documented` is TRUE; the pre-check reports the open blocker as it stands.
+- **No totals rule (no R2).** Header ACV never reconciles with the sum of BOM lines anywhere in the synthetic data, so a totals check would flag every quote. We list it as a data recommendation instead.
 
 ## 7. Guardrails and failure handling
 
@@ -191,8 +216,8 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 
 ## 8. Testing
 
-- **Rules:** one unit test per rule, built on real rows. For example, `Q-2025-00033` must fail R3 (31%) and R5.
-- **Replay:** run all 49 rejected quotes through W1 and report how many are caught. The playbook expects 41; the test asserts at least 41 and lists the misses.
+- **Rules:** one unit test per rule, built on real rows. For example, `Q-2025-00033` must fail R3 (about 22%), R5, R7 (amber) and R11.
+- **Replay:** run every historical quote through the rules. Rule set v1 finds at least one red issue on **44 of the 49** rejected quotes, and on 17 of the 18 approved quotes (some were approved through relationships, as the brief says). The playbook's "41 of 49 preventable" counts reason codes, a different measure; the pitch should quote each with its own definition.
 - **Workflows:** apply fix changes only the targeted fields and re-runs only the affected rules. Submit routes correctly either side of €250k. OOO proposes the Super Approver.
 - **Guardrails:** a write without a token is refused; acting on another AE's quote is refused; auto-approve outside policy is refused and logged.
 - **Fallback:** the whole demo path (5.5) passes with no API key.
