@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 
-export default function DemoControls({ onCard }) {
+export default function DemoControls({ onCard, onReset }) {
   const [note, setNote] = useState("");
   const toggle = async (on) => {
     const { nudged } = await api.ooo("APPR-005", on);
@@ -11,6 +11,7 @@ export default function DemoControls({ onCard }) {
   const reset = async () => {
     await api.resetDemo();
     setNote("Demo data reset: every quote is back to the sample data.");
+    onReset?.();
     onCard(null);
   };
   return (

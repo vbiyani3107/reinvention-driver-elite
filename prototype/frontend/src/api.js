@@ -1,7 +1,8 @@
 async function call(path, options = {}) {
   const res = await fetch(path, options);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
+  if (!res.ok) throw new Error(detail || `Request failed (${res.status})`);
   return data;
 }
 
