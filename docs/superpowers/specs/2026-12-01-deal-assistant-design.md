@@ -231,7 +231,7 @@ Two sample Excel offers are synthetic and built from catalogue SKUs:
 - **Front end:** component tests (Vitest) and a production build.
 
 **After deploy** (`azd` post-deploy hook, `scripts/smoke_test.py`, against the deployed URL):
-- `/api/health` reports Foundry agents on and the model configured.
+- `/api/health` reports Foundry agents on and the model answering (`llm_mode: "llm"` only after a real model call succeeds, so a wrong address, deployment name or role fails the deploy instead of leaving chat in basic mode).
 - Pre-check on `Q-2025-00033` returns R3, R5, R7 and R11, with the text written by the Foundry agents (`gateway: foundry`).
 - The demo data is reset afterwards.
 
@@ -283,9 +283,9 @@ scripts/
 | `AZURE_RESOURCE_GROUP` | `FOUNDRY_RESOURCE_GROUP` | The existing Foundry RG (renamed, because `azd` uses `AZURE_RESOURCE_GROUP` for the app RG) |
 | `AZURE_AI_FOUNDRY_RESOURCE_NAME` | `FOUNDRY_ACCOUNT_NAME` | Scope of the role assignments |
 | `AZURE_AI_PROJECT_ENDPOINT` | `FOUNDRY_PROJECT_ENDPOINT` | Where agents are created and called |
-| `AZURE_OPENAI_ENDPOINT` | `AZURE_OPENAI_ENDPOINT` | Model endpoint for the router |
+| `AZURE_OPENAI_ENDPOINT` | `AZURE_OPENAI_ENDPOINT` | Model endpoint for the router. Must be the v1 address ending in `/openai/v1`; the app uses the OpenAI v1 API, which needs no API version |
 | `AZURE_OPENAI_DEPLOYMENT` | `LLM_DEPLOYMENT` | Model for the agents and the router |
-| `AZURE_OPENAI_API_VERSION` | `AZURE_OPENAI_API_VERSION` | API version for model calls |
+| `AZURE_OPENAI_API_VERSION` | **not copied** | Not used: the v1 API has no API version. It can stay in `.env` |
 | `AZURE_OPENAI_API_KEY` | **not copied** | A person's manual check only. The app uses its managed identity. |
 | `AZURE_ANTHROPIC_ENDPOINT`, `AZURE_CLAUDE_DEPLOYMENT` | not copied in Phase 1 | Open question 5 |
 
